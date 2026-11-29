@@ -3,10 +3,6 @@
 A media plugin for [mycroblog/my](https://github.com/mycroblog/my) that turns uploaded images into their variants with
 [libvips](https://www.libvips.org/), on a machine of your choice, in place of the server's built-in image processor.
 
-> [!NOTE]
-> Not released yet: there is no published container image or version. Build the image from this repository
-> (`docker build -f plugins/my-media-libvips/Dockerfile .` at its root) to try it.
-
 ## Why use it
 
 The server processes images itself by default (`media_image = native`), in pure Go. This plugin does the same job with
@@ -76,7 +72,8 @@ Give the server the same address, with the host it reaches the plugin at, in `pl
   at start when you use `http://`.
 - **The token.** Put the same token in a file for the plugin (`-token-file`) and in `plugin_media_image_token` or
   `MY_PLUGIN_MEDIA_IMAGE_TOKEN_FILE` for the server. The server sends it over a Unix socket or `https://` only, so the
-  plugin refuses to start with `-token-file` and an `http://` address.
+  plugin refuses to start with `-token-file` and an `http://` address, unless `-behind-tls-proxy` says that a proxy in
+  front of it terminates TLS.
 - **Mutual TLS.** Give the plugin `-tls-client-ca-file`, and the server `plugin_media_image_tls_cert_file` and
   `plugin_media_image_tls_key_file`, signed by that CA.
 
@@ -88,7 +85,8 @@ Give the server the same address, with the host it reaches the plugin at, in `pl
 | `-socket-mode` | `0600` | Permissions of the Unix socket. Use `0660` and a shared group when the server runs as another user. |
 | `-tls-cert-file`, `-tls-key-file` | | Certificate and key of the plugin. Required with `https://`. |
 | `-tls-client-ca-file` | | Accept only clients with a certificate signed by this CA (mutual TLS). |
-| `-token-file` | | Accept only requests that carry the token in this file. Not with `http://`. |
+| `-token-file` | | Accept only requests that carry the token in this file. Not with `http://`, unless `-behind-tls-proxy`. |
+| `-behind-tls-proxy` | `false` | The `http://` address is reached only through a proxy that terminates TLS, such as the front end of Cloud Run, so `-token-file` may go with it. |
 | `-concurrency` | `2` | Images processed at once. Further calls wait for a free slot. The CPUs are shared among them: each image gets the number of CPUs divided by `-concurrency` threads, one at least. |
 | `-webp-quality` | `80` | Quality of the WebP outputs, from 1 to 100. |
 | `-jpeg-quality` | `85` | Quality of the JPEG outputs, from 1 to 100. |

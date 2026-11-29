@@ -75,7 +75,7 @@ release attaches (from v0.1.0-rc.12 on), after checking its checksum and provena
 go run ./plugins/my-media-imagemagick -address http://127.0.0.1:8080
 ```
 
-Flags: `-address` (`unix:///path`, `http://host:port`, `https://host:port`), `-tls-cert-file`, `-tls-key-file`, `-tls-client-ca-file` (mutual TLS), `-token-file` (bearer token; unix:// and https:// only), `-shutdown-timeout`.
+Flags: `-address` (`unix:///path`, `http://host:port`, `https://host:port`), `-tls-cert-file`, `-tls-key-file`, `-tls-client-ca-file` (mutual TLS), `-token-file` (bearer token; unix:// and https:// only, or http:// with `-behind-tls-proxy` behind a proxy that terminates TLS), `-shutdown-timeout`.
 
 ### Container images and integration tests
 

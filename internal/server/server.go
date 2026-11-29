@@ -39,6 +39,10 @@ type Config struct {
 	TLSClientCAFile string
 	// TokenFile holds the bearer token the server sends. The server sends it over unix:// and https:// only.
 	TokenFile string
+	// BehindTLSProxy says that an http:// address is reached only through a proxy that terminates TLS, such as the front
+	// end of Cloud Run: the server then connects to the proxy with https://, and sends the token, which TokenFile may
+	// then hold. Nothing here can tell that the proxy is there: the flag says it.
+	BehindTLSProxy bool
 	// ShutdownTimeout bounds how long calls in flight may finish after the context is done. The calls still running
 	// then are cancelled: their contexts are done, which stops the commands they run.
 	ShutdownTimeout time.Duration
@@ -60,6 +64,7 @@ func (c *Config) RegisterFlags(f *flag.FlagSet) {
 	f.StringVar(&c.TLSKeyFile, "tls-key-file", "", "private key for https://")
 	f.StringVar(&c.TLSClientCAFile, "tls-client-ca-file", "", "CA of client certificates; enables mutual TLS")
 	f.StringVar(&c.TokenFile, "token-file", "", "file holding the bearer token the server must send")
+	f.BoolVar(&c.BehindTLSProxy, "behind-tls-proxy", false, "the http:// address is reached only through a proxy that terminates TLS, such as Cloud Run's; allows -token-file with it")
 	f.DurationVar(&c.ShutdownTimeout, "shutdown-timeout", 30*time.Second, "how long calls in flight may finish on shutdown")
 }
 
@@ -74,9 +79,12 @@ func Run(ctx context.Context, c Config, h http.Handler) error {
 		return fmt.Errorf("server: address %q: %w", c.Address, err)
 	}
 
+	if c.BehindTLSProxy && u.Scheme != "http" {
+		return errors.New("server: -behind-tls-proxy needs an http:// address")
+	}
 	if c.TokenFile != "" {
-		if u.Scheme == "http" {
-			return errors.New("server: the server sends no token over http://; use unix:// or https://")
+		if u.Scheme == "http" && !c.BehindTLSProxy {
+			return errors.New("server: the server sends no token over http://; use unix:// or https://, or -behind-tls-proxy behind a proxy that terminates TLS")
 		}
 		token, err := os.ReadFile(c.TokenFile)
 		if err != nil {
