@@ -4,10 +4,6 @@ A billing plugin for [mycroblog/my](https://github.com/mycroblog/my) that import
 [Neon](https://neon.com) organization (serverless Postgres) into the instance's costs, which the server has no adapter
 of.
 
-> [!NOTE]
-> Not released yet: there is no published container image or version. Build the image from this repository
-> (`docker build -f plugins/my-billing-neon/Dockerfile .` at its root) to try it.
-
 ## What it imports
 
 Neon's API has no invoices or costs, only the consumption of each project. The plugin reads the daily consumption
@@ -97,7 +93,7 @@ Run the plugin with Docker, on a Unix socket that the server can reach:
 docker run -d --name my-billing-neon \
   -v /run/my:/run/my \
   -v /etc/my/neon-api-key:/run/secrets/neon-api-key:ro \
-  ghcr.io/mycroblog/my-billing-neon:latest \
+  ghcr.io/mycroblog/my-billing-neon:0.1 \
   -address unix:///run/my/billing.sock -socket-mode 0660 \
   -api-key-file /run/secrets/neon-api-key -org-id org-example-12345678
 ```

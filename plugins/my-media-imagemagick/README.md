@@ -3,10 +3,6 @@
 A media plugin for [mycroblog/my](https://github.com/mycroblog/my) that turns uploaded images into their variants with
 [ImageMagick](https://imagemagick.org/), on a machine of your choice, in place of the server's built-in image processor.
 
-> [!NOTE]
-> Not released yet: there is no published container image or version. Build the image from this repository
-> (`docker build -f plugins/my-media-imagemagick/Dockerfile .` at its root) to try it.
-
 ## Why use it
 
 The server processes images itself by default (`media_image = native`), in pure Go. This plugin does the same job with
