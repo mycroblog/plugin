@@ -76,7 +76,7 @@ Give the server the same address, with the host it reaches the plugin at, in `pl
 - **The token.** Put the same token in a file for the plugin (`-token-file`) and in `plugin_media_video_token` and
   `plugin_media_audio_token` (or `MY_PLUGIN_MEDIA_VIDEO_TOKEN_FILE` and `MY_PLUGIN_MEDIA_AUDIO_TOKEN_FILE`) for the
   server. The server sends it over a Unix socket or `https://` only, so the plugin refuses to start with `-token-file`
-  and an `http://` address.
+  and an `http://` address, unless `-behind-tls-proxy` says that a proxy in front of it terminates TLS.
 - **Mutual TLS.** Give the plugin `-tls-client-ca-file`, and the server `plugin_media_video_tls_cert_file` and
   `plugin_media_video_tls_key_file` (and the same for audio), signed by that CA.
 
@@ -88,7 +88,8 @@ Give the server the same address, with the host it reaches the plugin at, in `pl
 | `-socket-mode` | `0600` | Permissions of the Unix socket. Use `0660` and a shared group when the server runs as another user. |
 | `-tls-cert-file`, `-tls-key-file` | | Certificate and key of the plugin. Required with `https://`. |
 | `-tls-client-ca-file` | | Accept only clients with a certificate signed by this CA (mutual TLS). |
-| `-token-file` | | Accept only requests that carry the token in this file. Not with `http://`. |
+| `-token-file` | | Accept only requests that carry the token in this file. Not with `http://`, unless `-behind-tls-proxy`. |
+| `-behind-tls-proxy` | `false` | The `http://` address is reached only through a proxy that terminates TLS, such as the front end of Cloud Run, so `-token-file` may go with it. |
 | `-concurrency` | number of CPUs | Files processed at once. Further calls wait for a free slot. |
 | `-ffmpeg`, `-ffprobe` | `ffmpeg`, `ffprobe` | The FFmpeg commands, found in `PATH` unless a path is given. |
 | `-shutdown-timeout` | `30s` | On `SIGTERM` or `SIGINT`, how long calls in flight may finish. The calls still running then are cancelled, and their files removed, before the plugin exits. |

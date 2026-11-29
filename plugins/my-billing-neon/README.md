@@ -121,6 +121,23 @@ my plugin test --kind billing --billed unix:///run/my/billing.sock
 
 The last one fetches from Neon.
 
+### On Cloud Run
+
+Cloud Run's front end terminates TLS and forwards the request over plain HTTP to the container, and the server of my
+sends no Google ID token, so Cloud Run's IAM cannot tell the server from anyone else. Run the plugin as a service of its
+own that allows unauthenticated requests, and let the token keep others out:
+
+```sh
+my-billing-neon -address http://:8080 -behind-tls-proxy -token-file /secrets/token/value \
+  -api-key-file /secrets/neon-api-key/value -org-id org-example-12345678
+```
+
+and point the server at its URL, with the same token in `plugin_billing_token`:
+
+```toml
+plugin_billing_address = "https://my-billing-neon-123456789012.asia-southeast1.run.app"
+```
+
 ## Flags
 
 | Flag | Default | Description |
@@ -129,7 +146,8 @@ The last one fetches from Neon.
 | `-socket-mode` | `0600` | Permissions of the Unix socket. |
 | `-tls-cert-file`, `-tls-key-file` | | Certificate and key of the plugin. Required with `https://`. |
 | `-tls-client-ca-file` | | Accept only clients with a certificate signed by this CA (mutual TLS). |
-| `-token-file` | | Accept only requests that carry the token in this file. Not with `http://`. |
+| `-token-file` | | Accept only requests that carry the token in this file. Not with `http://`, unless `-behind-tls-proxy`. |
+| `-behind-tls-proxy` | `false` | The `http://` address is reached only through a proxy that terminates TLS, such as the front end of Cloud Run, so `-token-file` may go with it. |
 | `-api-key-file` | `NEON_API_KEY` | File holding the Neon API key. Without it, the key is read from the environment variable `NEON_API_KEY`. |
 | `-org-id` | `NEON_ORG_ID` | The ID of the Neon organization. |
 | `-project-ids` | (all) | Comma-separated IDs of the projects to import, at most 100. |

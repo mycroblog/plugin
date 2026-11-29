@@ -104,6 +104,49 @@ func TestToken(t *testing.T) {
 	}
 }
 
+// freeAddr returns an address on loopback that nothing listens on, for a test to listen on.
+func freeAddr(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	return ln.Addr().String()
+}
+
+// The proxy terminates TLS and forwards the request, with its Authorization header, over plain HTTP.
+func TestTokenBehindTLSProxy(t *testing.T) {
+	tokenFile := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(tokenFile, []byte("s3cret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	addr := freeAddr(t)
+	serve(t, Config{Address: "http://" + addr, TokenFile: tokenFile, BehindTLSProxy: true, ShutdownTimeout: time.Second})
+
+	c := &http.Client{Transport: &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			for range 100 {
+				conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
+				if err == nil {
+					return conn, nil
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			return (&net.Dialer{}).DialContext(ctx, "tcp", addr)
+		},
+	}}
+	if code, _ := get(t, c, ""); code != http.StatusUnauthorized {
+		t.Errorf("without the token: %d, want 401", code)
+	}
+	if code, _ := get(t, c, "wrong"); code != http.StatusUnauthorized {
+		t.Errorf("with a wrong token: %d, want 401", code)
+	}
+	if code, _ := get(t, c, "s3cret"); code != http.StatusOK {
+		t.Errorf("with the token: %d, want 200", code)
+	}
+}
+
 func TestRefusedConfigs(t *testing.T) {
 	tokenFile := filepath.Join(t.TempDir(), "token")
 	os.WriteFile(tokenFile, []byte("t"), 0o600)
@@ -113,6 +156,7 @@ func TestRefusedConfigs(t *testing.T) {
 		want string
 	}{
 		{"token over http", Config{Address: "http://127.0.0.1:0", TokenFile: tokenFile}, "no token over http://"},
+		{"behind a TLS proxy without http", Config{Address: "https://127.0.0.1:0", BehindTLSProxy: true}, "needs an http:// address"},
 		{"https without a certificate", Config{Address: "https://127.0.0.1:0"}, "-tls-cert-file"},
 		{"unknown scheme", Config{Address: "tcp://127.0.0.1:0"}, "not unix, http, or https"},
 	} {
