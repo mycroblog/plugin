@@ -7,7 +7,7 @@
 // source: my/plugin/billing/v1/billing.proto
 
 // The costs of one or more providers that the server has no adapter of. A plugin is one source of the server: it
-// aggregates its providers itself, and tells them apart by the service of a line.
+// aggregates its providers itself, and names the provider of each line.
 
 package billingv1
 
@@ -301,7 +301,7 @@ type FetchResponse struct {
 	// A name in JSON. Anything but OUTCOME_OK, an empty response included, is a failure that records no cost: the imported
 	// costs of the server stay as they were.
 	Outcome Outcome `protobuf:"varint,1,opt,name=outcome,proto3,enum=my.plugin.billing.v1.Outcome" json:"outcome,omitempty"`
-	// One line per month, service, and charge type. With OUTCOME_OK, a line that an earlier call returned and this one does
+	// One line per provider, month, service, and charge type. With OUTCOME_OK, a line that an earlier call returned and this one does
 	// not has no cost any more. The server ignores the lines of any other outcome.
 	Lines []*CostLine `protobuf:"bytes,2,rep,name=lines,proto3" json:"lines,omitempty"`
 	// The billed requests made, which the server records even when the outcome is a failure. Never above max_requests.
@@ -370,7 +370,7 @@ func (x *FetchResponse) GetBytesBilled() int64 {
 	return 0
 }
 
-// The cost of a billing month, service, and charge type, with its offsetting lines, credits, and refunds summed.
+// The cost of a provider's billing month, service, and charge type, with its offsetting lines, credits, and refunds summed.
 type CostLine struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The billing month, YYYY-MM: one of the months of the request.
@@ -379,7 +379,7 @@ type CostLine struct {
 	CoveredStart string `protobuf:"bytes,2,opt,name=covered_start,json=coveredStart,proto3" json:"covered_start,omitempty"`
 	// The last day the amount covers, YYYY-MM-DD, inside the month: its last day once final, the last day with data before.
 	CoveredEnd string `protobuf:"bytes,3,opt,name=covered_end,json=coveredEnd,proto3" json:"covered_end,omitempty"`
-	// The name of the service, at most 200 characters, without control characters. It may name the provider too.
+	// The name of the service, at most 200 characters, without control characters.
 	Service string `protobuf:"bytes,4,opt,name=service,proto3" json:"service,omitempty"`
 	// A name in JSON. Anything but a value below, an empty line included, makes the response invalid.
 	ChargeType ChargeType `protobuf:"varint,5,opt,name=charge_type,json=chargeType,proto3,enum=my.plugin.billing.v1.ChargeType" json:"charge_type,omitempty"`
@@ -390,7 +390,10 @@ type CostLine struct {
 	// An ISO 4217 code.
 	Currency string `protobuf:"bytes,8,opt,name=currency,proto3" json:"currency,omitempty"`
 	// The provider has closed the month.
-	Final         bool `protobuf:"varint,9,opt,name=final,proto3" json:"final,omitempty"`
+	Final bool `protobuf:"varint,9,opt,name=final,proto3" json:"final,omitempty"`
+	// The name of the provider that the totals and the costs page show the line under, such as "Hetzner", at most 100
+	// characters on one line. Empty means the plugin_billing_provider setting of the server, and so does that name.
+	Provider      string `protobuf:"bytes,10,opt,name=provider,proto3" json:"provider,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -488,6 +491,13 @@ func (x *CostLine) GetFinal() bool {
 	return false
 }
 
+func (x *CostLine) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
 var File_my_plugin_billing_v1_billing_proto protoreflect.FileDescriptor
 
 const file_my_plugin_billing_v1_billing_proto_rawDesc = "" +
@@ -500,7 +510,7 @@ const file_my_plugin_billing_v1_billing_proto_rawDesc = "" +
 	"\aoutcome\x18\x01 \x01(\x0e2\x1d.my.plugin.billing.v1.OutcomeR\aoutcome\x124\n" +
 	"\x05lines\x18\x02 \x03(\v2\x1e.my.plugin.billing.v1.CostLineR\x05lines\x12\x1a\n" +
 	"\brequests\x18\x03 \x01(\x05R\brequests\x12!\n" +
-	"\fbytes_billed\x18\x04 \x01(\x03R\vbytesBilled\"\xc9\x02\n" +
+	"\fbytes_billed\x18\x04 \x01(\x03R\vbytesBilled\"\xe5\x02\n" +
 	"\bCostLine\x12\x14\n" +
 	"\x05month\x18\x01 \x01(\tR\x05month\x12#\n" +
 	"\rcovered_start\x18\x02 \x01(\tR\fcoveredStart\x12\x1f\n" +
@@ -512,7 +522,9 @@ const file_my_plugin_billing_v1_billing_proto_rawDesc = "" +
 	"\bcategory\x18\x06 \x01(\x0e2\x1e.my.plugin.billing.v1.CategoryR\bcategory\x12\x16\n" +
 	"\x06amount\x18\a \x01(\tR\x06amount\x12\x1a\n" +
 	"\bcurrency\x18\b \x01(\tR\bcurrency\x12\x14\n" +
-	"\x05final\x18\t \x01(\bR\x05final*\xf8\x01\n" +
+	"\x05final\x18\t \x01(\bR\x05final\x12\x1a\n" +
+	"\bprovider\x18\n" +
+	" \x01(\tR\bprovider*\xf8\x01\n" +
 	"\aOutcome\x12\x17\n" +
 	"\x13OUTCOME_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
