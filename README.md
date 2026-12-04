@@ -99,7 +99,7 @@ and over plain TCP where the kind allows it. It fails on a failing case plugin.y
 that passes or no longer runs.
 
 ```sh
-gh release download v0.1.0-rc.12 -R mycroblog/my -p 'my_*_linux_amd64.tar.gz' -O - | tar -xz my  # or build it
+gh release download v0.1.0-rc.15 -R mycroblog/my -p 'my_*_linux_amd64.tar.gz' -O - | tar -xz my  # or build it
 GOWORK=off go run -C tools ./cmd/contract -root .. -plugin my-media-imagemagick -image my-media-imagemagick -my ./my
 ```
 

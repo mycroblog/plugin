@@ -5,7 +5,7 @@ clean: true
 inputs:
   - git_repo: https://github.com/mycroblog/my.git
     subdir: api/plugin
-    ref: v0.1.0-rc.12
+    ref: v0.1.0-rc.15
 managed:
   enabled: true
   override:

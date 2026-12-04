@@ -5,7 +5,7 @@
 // Source: my/plugin/billing/v1/billing.proto
 
 // The costs of one or more providers that the server has no adapter of. A plugin is one source of the server: it
-// aggregates its providers itself, and tells them apart by the service of a line.
+// aggregates its providers itself, and names the provider of each line.
 package billingv1connect
 
 import (

@@ -12,7 +12,8 @@ of the organization's projects
 the project's plan. The amounts are therefore **estimates of the invoice**, close to it but not the invoice itself:
 compare them with the invoice in Neon's Console, and give your own rates (`-rates-file`) if they differ.
 
-One line per month and service, in USD, as usage:
+One line per month and service, in USD, as usage, under the provider `Neon` (from my v0.1.0-rc.15 on; an older server
+shows them under `plugin_billing_provider`):
 
 | Service | Category | Priced from |
 |---|---|---|
