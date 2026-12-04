@@ -1,0 +1,5 @@
+# What CI checks of this plugin against the contract of mycroblog/my: `my plugin test`, at the version buf.gen.yaml pins.
+# probe, which every plugin serves, is always checked. Only the billing case without requests runs: the plugin starts
+# without upstreams, and answers it before it calls any.
+kinds:
+  - billing

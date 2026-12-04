@@ -8,6 +8,7 @@ Official plugins of [mycroblog/my](https://github.com/mycroblog/my). See [Plugin
 | [my-media-libvips](plugins/my-media-libvips) | `media_image` | `MediaService.Process` with libvips |
 | [my-media-ffmpeg](plugins/my-media-ffmpeg) | `media_video`, `media_audio` | `MediaService.Remux` with ffmpeg |
 | [my-billing-neon](plugins/my-billing-neon) | `billing` | `BillingService.Fetch` with the consumption of a Neon organization |
+| [my-billing-mux](plugins/my-billing-mux) | `billing` | `BillingService.Fetch` with the lines of several billing plugins together |
 
 Each plugin's README says how to run it and what it does. Every plugin also serves the probe kind, so `my plugin test --kind probe <address>` checks it before anything else.
 
