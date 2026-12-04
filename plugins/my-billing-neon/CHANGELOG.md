@@ -1,5 +1,15 @@
 # Changelog of my-billing-neon
 
+## 0.3.0 (2026-12-04)
+
+### Features
+
+- name Neon as the provider of each cost line ([a05b77b](https://github.com/mycroblog/plugin/commit/a05b77b8255c85d4cd0b9c02f8c1595392f50f8f))
+
+### Other changes
+
+- pin mycroblog/my at v0.1.0-rc.15 ([11d697d](https://github.com/mycroblog/plugin/commit/11d697da19044515af02773b086e5b4610172115))
+
 ## 0.2.0 (2026-11-29)
 
 ### Features
