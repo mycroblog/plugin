@@ -38,6 +38,9 @@ func NewHandler(s *Service, opts ...connect.HandlerOption) (string, http.Handler
 	return billingv1connect.NewBillingServiceHandler(s, opts...)
 }
 
+// provider is the provider that the server shows every line under, whatever its plugin_billing_provider.
+const provider = "Neon"
+
 // The services of the lines, each with its category.
 const (
 	serviceCompute         = "Neon Compute"
@@ -275,6 +278,7 @@ func (s *Service) lines(days []Day, months []time.Time, now time.Time) ([]*billi
 			Amount:       decimal(v),
 			Currency:     "USD",
 			Final:        final,
+			Provider:     provider,
 		})
 	}
 	sort.Slice(lines, func(i, j int) bool {

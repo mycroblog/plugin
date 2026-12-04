@@ -202,8 +202,8 @@ func TestFetchPrices(t *testing.T) {
 			t.Errorf("%s: no line", k)
 			continue
 		}
-		if l.GetAmount() != w.amount || l.GetCategory() != w.category || l.GetCurrency() != "USD" || l.GetChargeType() != billingv1.ChargeType_CHARGE_TYPE_USAGE {
-			t.Errorf("%s: %s %s %v %v, want %s USD %v usage", k, l.GetAmount(), l.GetCurrency(), l.GetCategory(), l.GetChargeType(), w.amount, w.category)
+		if l.GetAmount() != w.amount || l.GetCategory() != w.category || l.GetCurrency() != "USD" || l.GetChargeType() != billingv1.ChargeType_CHARGE_TYPE_USAGE || l.GetProvider() != "Neon" {
+			t.Errorf("%s: %s %s %v %v %q, want %s USD %v usage \"Neon\"", k, l.GetAmount(), l.GetCurrency(), l.GetCategory(), l.GetChargeType(), l.GetProvider(), w.amount, w.category)
 		}
 		if strings.HasPrefix(k, "2026-10") {
 			if !l.GetFinal() || l.GetCoveredStart() != "2026-10-01" || l.GetCoveredEnd() != "2026-10-31" {
