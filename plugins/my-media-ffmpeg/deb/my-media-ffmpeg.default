@@ -1,0 +1,7 @@
+# The configuration of my-media-ffmpeg, which systemd reads for my-media-ffmpeg.service.
+# After a change: systemctl restart my-media-ffmpeg
+
+# The flags (my-media-ffmpeg -h). The socket is the group's: to let mycroblog/my connect
+# to it, add the user it runs as to the group my-media-ffmpeg, and give it the address
+# unix:///run/my-media-ffmpeg/plugin.sock.
+ARGS="-address unix:///run/my-media-ffmpeg/plugin.sock -socket-mode 0660"
