@@ -163,6 +163,26 @@ outcome but a temporary failure, which it retries later.
 The plugin applies the server's limits to ImageMagick itself, before decoding the whole image, so an image built to
 expand in memory is refused instead of filling it.
 
+## Debian and Ubuntu package
+
+On Debian 13 (trixie) and Ubuntu 26.04 (resolute), for amd64 and arm64, from the apt repository of the plugins
+(<https://plugins.mycroblog.dev>, which says how to add it):
+
+```sh
+sudo apt install my-media-imagemagick
+sudoedit /etc/default/my-media-imagemagick       # its flags, in ARGS, and its variables
+sudo systemctl enable --now my-media-imagemagick
+sudo usermod -aG my-media-imagemagick <the user mycroblog/my runs as>
+```
+
+The unit runs the plugin as the user `my-media-imagemagick`, on the socket
+`unix:///run/my-media-imagemagick/plugin.sock`, which the members of the group `my-media-imagemagick` may connect to. It
+does not start on install, and an upgrade restarts it if it runs. Not on noble, whose ImageMagick is 6. The plugin's
+policy (`policy.xml`) is in `/usr/share/my-media-imagemagick`, which the unit gives ImageMagick in
+`MAGICK_CONFIGURE_PATH`. ImageMagick reads the system's policy beside it, unlike in the image, whose policy is the
+plugin's alone: its denials add to the plugin's, and its limits apply. On trixie and resolute that is 32000 pixels a
+side at most, and a pixel cache on disk past 256 megapixels.
+
 ## Running it without Docker
 
 You need ImageMagick 7 (the `magick` command) built with JPEG, PNG, GIF, and WebP support and with lcms, and an sRGB

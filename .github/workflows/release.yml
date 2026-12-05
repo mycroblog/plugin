@@ -1,11 +1,16 @@
-# Releases one plugin as its container image, for a tag plugins/<name>/v<version> on a commit of main:
+# Releases one plugin as its container image, and as its Debian package if it has one (plugins/<name>/deb), for a tag
+# plugins/<name>/v<version> on a commit of main:
 #
 #   git tag plugins/my-media-ffmpeg/v0.1.0 <commit> && git push origin plugins/my-media-ffmpeg/v0.1.0
 #
 # `plan` reads the plugin and the version from the tag and refuses a version that is already published. `build` runs the
 # plugin's integration tests in the test stage of its image and pushes the runtime image by digest, on a runner of each
-# architecture, so that arm64 is tested on arm64 rather than emulated. `publish` joins the two into one image index,
-# tags it, and attests its provenance. Nothing is attached to a GitHub release: the images are the release.
+# architecture, so that arm64 is tested on arm64 rather than emulated; then it packages the binary of that image, and
+# installs the package in each of its suites (deb/check.sh). `publish` joins the images into one image index, tags it,
+# and attests its provenance. `apt` attests the packages, adds them and the keyring of the repository (deb/keyring.sh)
+# to the apt repository (deb/upload.sh), which Cloudflare R2 serves at https://plugins.mycroblog.dev/apt, and installs
+# the plugin from there. Nothing is attached to a
+# GitHub release: the images and the packages are the release.
 name: Release
 
 on:
@@ -36,6 +41,7 @@ jobs:
       image: ${{ steps.tag.outputs.image }}
       tags: ${{ steps.tag.outputs.tags }}
       protocol: ${{ steps.tag.outputs.protocol }}
+      deb: ${{ steps.tag.outputs.deb }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,6 +83,7 @@ jobs:
             echo "version=$version"
             echo "image=ghcr.io/$OWNER/$plugin"
             echo "protocol=$(awk '$1 == "tag:" || $1 == "ref:" { print $2 }' buf.gen.yaml)"
+            if [ -f "plugins/$plugin/deb/nfpm.yaml" ]; then echo "deb=true"; else echo "deb=false"; fi
             echo "tags<<EOF"
             echo "$tags"
             echo "EOF"
@@ -169,6 +176,38 @@ jobs:
           path: ${{ runner.temp }}/digests/*
           if-no-files-found: error
           retention-days: 1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: needs.plan.outputs.deb == 'true'
+        with:
+          go-version-file: .tool-versions
+          cache-dependency-path: tools/go.sum
+      - name: Package the binary of the image pushed, or of each suite
+        if: needs.plan.outputs.deb == 'true'
+        env:
+          GOTOOLCHAIN: local
+          PLUGIN: ${{ needs.plan.outputs.plugin }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          IMAGE: ${{ needs.plan.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          # The image itself, by its digest: the package runs the binary the image runs (deb/package.sh).
+          docker pull -q --platform "$PLATFORM" "$IMAGE@$DIGEST"
+          ./deb/package.sh "$PLUGIN" "$VERSION" "$IMAGE@$DIGEST" "$RUNNER_TEMP/deb"
+      - name: The packages install from a repository, in each of their suites
+        if: needs.plan.outputs.deb == 'true'
+        env:
+          PLUGIN: ${{ needs.plan.outputs.plugin }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils
+          ./deb/check.sh "$PLUGIN" "$RUNNER_TEMP/deb"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.plan.outputs.deb == 'true'
+        with:
+          name: deb-${{ matrix.arch }}
+          path: ${{ runner.temp }}/deb/*.deb
+          if-no-files-found: error
+          retention-days: 1
 
   publish:
     needs: [plan, build]
@@ -240,5 +279,102 @@ jobs:
             echo
             echo '```sh'
             echo "gh attestation verify oci://$IMAGE:$VERSION -R $REPOSITORY"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  apt:
+    needs: [plan, publish]
+    if: needs.plan.outputs.deb == 'true'
+    runs-on: ubuntu-24.04
+    # The keys of the repository: its signing key, and a token of R2 that may write its bucket. Only the tags of the
+    # releases may use the environment.
+    environment: apt
+    # Publishes of several plugins may run together, as the tags of one release pull request start them: upload.sh
+    # writes each suite only if no other publish wrote it since it read it. A concurrency group would not do: it
+    # cancels a job that waits behind another that waits.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    env:
+      PLUGIN: ${{ needs.plan.outputs.plugin }}
+      REPOSITORY_URL: https://plugins.mycroblog.dev/apt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: deb-*
+          path: ${{ runner.temp }}/deb
+          merge-multiple: true
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: .tool-versions
+          cache-dependency-path: tools/go.sum
+      - name: The keyring, which every release publishes again
+        env:
+          GOTOOLCHAIN: local
+        run: ./deb/keyring.sh "$RUNNER_TEMP/deb"
+      - name: Attest the provenance of the packages
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/deb/*.deb
+      - name: The tools of the repository
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils gnupg xz-utils
+      - name: The signing key
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          echo "GNUPGHOME=$RUNNER_TEMP/gnupg" >> "$GITHUB_ENV"
+          mkdir -m 0700 "$RUNNER_TEMP/gnupg"
+          GNUPGHOME="$RUNNER_TEMP/gnupg" gpg --batch --import <<< "$APT_SIGNING_KEY"
+      - name: Add the packages to the repository
+        env:
+          APT_SIGNING_KEY_PASSPHRASE: ${{ secrets.APT_SIGNING_KEY_PASSPHRASE }}
+          BUCKET: ${{ vars.R2_PUBLIC_BUCKET }}
+          AWS_ENDPOINT_URL: https://${{ vars.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # R2 takes no checksum of the newer kinds the AWS CLI sends by default.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: ./deb/upload.sh "$PLUGIN" "$RUNNER_TEMP/deb"
+      - name: The plugin installs from the repository, in each of its suites
+        run: |
+          # As https://plugins.mycroblog.dev/ tells a host to: the keys and the repository at their URLs, then the
+          # version released.
+          for deb in "$RUNNER_TEMP"/deb/*_amd64.deb; do
+            version=$(dpkg-deb -f "$deb" Version) revision=${version##*-}
+            case $revision in *~*) suites=("${revision#*~}") ;; *) mapfile -t suites < <(grep -v '^#' "plugins/$PLUGIN/deb/suites") ;; esac
+            for suite in "${suites[@]}"; do
+              image=$(awk -v s="$suite" '$1 == s { print $2 }' deb/suites)
+              echo "=== $PLUGIN $version in $suite"
+              docker run --rm -e URL="$REPOSITORY_URL" -e SUITE="$suite" -e PKG="$PLUGIN" -e VERSION="$version" "$image" bash -euo pipefail -c '
+                export DEBIAN_FRONTEND=noninteractive
+                apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl > /dev/null
+                curl -fsSL "$URL/mycroblog-archive-keyring.asc" -o /usr/share/keyrings/mycroblog-archive-keyring.asc
+                echo "deb [signed-by=/usr/share/keyrings/mycroblog-archive-keyring.asc] $URL $SUITE main" \
+                  > /etc/apt/sources.list.d/mycroblog.list
+                apt-get update -qq
+                apt-get install -y -qq "$PKG=$VERSION" > /dev/null
+                dpkg-query -W "$PKG" mycroblog-archive-keyring
+                apt-get update -qq'
+            done
+          done
+      - name: Summary
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          {
+            echo "### $PLUGIN $VERSION, in $REPOSITORY_URL"
+            echo
+            for deb in "$RUNNER_TEMP"/deb/*.deb; do echo "- \`$(basename "$deb")\`"; done
+            echo
+            echo '```sh'
+            echo "gh attestation verify <package>.deb -R $REPOSITORY"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

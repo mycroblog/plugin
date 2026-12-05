@@ -1,0 +1,52 @@
+# The Debian package of my-billing-mux: deb/build.sh builds it with nfpm, gives the variables, and puts the binary at
+# bin/my-billing-mux beside the repository's files, which the other paths are relative to. The binary is that of the
+# plugin's image, so the package and the image run the same build.
+name: my-billing-mux
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+release: ${DEB_RELEASE}
+section: net
+priority: optional
+maintainer: ${DEB_MAINTAINER}
+vendor: mycroblog
+homepage: https://github.com/mycroblog/plugin/tree/main/plugins/my-billing-mux
+license: MIT
+description: |-
+  Billing plugin of mycroblog/my that joins several billing plugins
+  Answers the billing kind of mycroblog/my with the lines of several billing
+  plugins together, which it calls as their client.
+depends:
+  - ca-certificates
+  - systemd-standalone-sysusers | systemd-sysusers
+# The keys of the repository, so that apt keeps them up to date.
+recommends:
+  - mycroblog-archive-keyring
+contents:
+  - src: bin/my-billing-mux
+    dst: /usr/bin/my-billing-mux
+    file_info:
+      mode: 0755
+  - src: plugins/my-billing-mux/deb/my-billing-mux.service
+    dst: /usr/lib/systemd/system/my-billing-mux.service
+  - src: plugins/my-billing-mux/deb/my-billing-mux.sysusers
+    dst: /usr/lib/sysusers.d/my-billing-mux.conf
+  # It may hold secrets: root reads it, as systemd does, and the plugin gets its variables.
+  - src: plugins/my-billing-mux/deb/my-billing-mux.default
+    dst: /etc/default/my-billing-mux
+    type: config|noreplace
+    file_info:
+      mode: 0600
+  - src: plugins/my-billing-mux/deb/config.example.json
+    dst: /usr/share/doc/my-billing-mux/config.example.json
+  - src: plugins/my-billing-mux/README.md
+    dst: /usr/share/doc/my-billing-mux/README.md
+  - src: plugins/my-billing-mux/CHANGELOG.md
+    dst: /usr/share/doc/my-billing-mux/CHANGELOG.md
+  - src: LICENSE
+    dst: /usr/share/doc/my-billing-mux/copyright
+scripts:
+  postinstall: deb/postinst
+  preremove: deb/prerm
+  postremove: deb/postrm

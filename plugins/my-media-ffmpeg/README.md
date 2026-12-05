@@ -156,6 +156,22 @@ outcome but a temporary failure, which it retries later.
 The plugin reads the duration, dimensions, and frame rate with `ffprobe` before it writes anything, so a file over the
 limits costs little.
 
+## Debian and Ubuntu package
+
+On Debian 13 (trixie) and Ubuntu 26.04 (resolute), for amd64 and arm64, from the apt repository of the plugins
+(<https://plugins.mycroblog.dev>, which says how to add it):
+
+```sh
+sudo apt install my-media-ffmpeg
+sudoedit /etc/default/my-media-ffmpeg       # its flags, in ARGS, and its variables
+sudo systemctl enable --now my-media-ffmpeg
+sudo usermod -aG my-media-ffmpeg <the user mycroblog/my runs as>
+```
+
+The unit runs the plugin as the user `my-media-ffmpeg`, on the socket `unix:///run/my-media-ffmpeg/plugin.sock`, which
+the members of the group `my-media-ffmpeg` may connect to. It does not start on install, and an upgrade restarts it if
+it runs. It runs the FFmpeg of the suite: 7.1 on trixie, 8.0 on resolute. Not on noble, whose FFmpeg is 6.
+
 ## Running it without Docker
 
 You need FFmpeg 7 or later, with `ffmpeg` and `ffprobe`. The plugin only demuxes and muxes, so any build will do: it needs

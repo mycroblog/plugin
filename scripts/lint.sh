@@ -35,7 +35,8 @@ for f in go.mod tools/go.mod plugins/*/go.mod; do
 	got="$(awk '$1 == "go" { print $2; exit }' "$f")"
 	[ "$got" = "$want" ] || fail "$f says go $got, .tool-versions golang $want"
 done
-for f in plugins/*/Dockerfile; do
+for f in plugins/*/Dockerfile plugins/*/deb/Dockerfile; do
+	[ -f "$f" ] || continue
 	got="$(sed -n 's/^ARG GO_VERSION=//p' "$f")"
 	[ "$got" = "$want" ] || fail "$f has GO_VERSION=$got, .tool-versions golang $want"
 done

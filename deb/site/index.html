@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mycroblog plugins: apt repository</title>
+<meta name="description" content="The apt repository of the official plugins of mycroblog/my, for Debian and Ubuntu.">
+<style>
+  :root { color-scheme: light dark; --fg: #1f2328; --muted: #59636e; --bg: #fff; --code: #f6f8fa; --line: #d1d9e0; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg: #e6edf3; --muted: #9198a1; --bg: #0d1117; --code: #151b23; --line: #3d444d; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+  h1 { font-size: 1.75rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.2rem; margin: 2.25rem 0 .5rem; }
+  p, li { color: var(--fg); }
+  .lead { color: var(--muted); margin-top: 0; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 6px; padding: .9rem 1rem; overflow-x: auto; }
+  code { font: .875rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  p code, li code, td code { background: var(--code); padding: .1em .3em; border-radius: 4px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; }
+  a { color: #0969da; }
+  @media (prefers-color-scheme: dark) { a { color: #4493f8; } }
+  footer { margin-top: 3rem; color: var(--muted); font-size: .875rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>mycroblog plugins</h1>
+<p class="lead">The apt repository of the official plugins of <a href="https://github.com/mycroblog/my">mycroblog/my</a>,
+for Debian 13 (trixie), Ubuntu 24.04 LTS (noble), and Ubuntu 26.04 LTS (resolute), on amd64 and arm64.</p>
+
+<h2>Add the repository</h2>
+<pre><code>sudo curl -fsSLo /usr/share/keyrings/mycroblog-archive-keyring.asc \
+  https://plugins.mycroblog.dev/apt/mycroblog-archive-keyring.asc
+echo "deb [signed-by=/usr/share/keyrings/mycroblog-archive-keyring.asc] https://plugins.mycroblog.dev/apt $(. /etc/os-release &amp;&amp; echo "$VERSION_CODENAME") main" \
+  | sudo tee /etc/apt/sources.list.d/mycroblog.list
+sudo apt update</code></pre>
+<p>The repository is signed with the key <code>2182 0727 B3F6 5D51 737C 3442 7CA2 AD5D 0112 71B1</code>; check it with
+<code>gpg --show-keys /usr/share/keyrings/mycroblog-archive-keyring.asc</code>. Each plugin recommends the package
+<code>mycroblog-archive-keyring</code>, which takes that file over, so that apt keeps the keys up to date.</p>
+
+<h2>Install a plugin</h2>
+<pre><code>sudo apt install my-media-libvips</code></pre>
+<table>
+<thead><tr><th>Package</th><th>Kind</th><th>Suites</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/mycroblog/plugin/tree/main/plugins/my-media-libvips"><code>my-media-libvips</code></a></td><td>images, with libvips</td><td>trixie, resolute</td></tr>
+<tr><td><a href="https://github.com/mycroblog/plugin/tree/main/plugins/my-media-imagemagick"><code>my-media-imagemagick</code></a></td><td>images, with ImageMagick 7</td><td>trixie, resolute</td></tr>
+<tr><td><a href="https://github.com/mycroblog/plugin/tree/main/plugins/my-media-ffmpeg"><code>my-media-ffmpeg</code></a></td><td>video and audio, with FFmpeg</td><td>trixie, resolute</td></tr>
+<tr><td><a href="https://github.com/mycroblog/plugin/tree/main/plugins/my-billing-neon"><code>my-billing-neon</code></a></td><td>billing, the costs of Neon</td><td>trixie, noble, resolute</td></tr>
+<tr><td><a href="https://github.com/mycroblog/plugin/tree/main/plugins/my-billing-mux"><code>my-billing-mux</code></a></td><td>billing, several billing plugins together</td><td>trixie, noble, resolute</td></tr>
+</tbody>
+</table>
+
+<h2>Run it</h2>
+<p>A plugin does not start on install. Its configuration is <code>/etc/default/&lt;plugin&gt;</code>; then:</p>
+<pre><code>sudo systemctl enable --now my-media-libvips</code></pre>
+<p>It runs as its own user, and listens on <code>unix:///run/&lt;plugin&gt;/plugin.sock</code>, which the members of the
+group <code>&lt;plugin&gt;</code> may connect to: add the user mycroblog/my runs as to that group, and give mycroblog/my
+that address.</p>
+
+<h2>Pin a version</h2>
+<p>A plugin speaks the protocol of one version of mycroblog/my, and the repository keeps every version. To stay on one:</p>
+<pre><code>apt list -a my-media-libvips
+sudo apt install my-media-libvips=0.3.0-1~resolute
+sudo apt-mark hold my-media-libvips</code></pre>
+
+<footer>
+<p>Each package's provenance is attested: <code>gh attestation verify &lt;package&gt;.deb -R mycroblog/plugin</code>.
+The plugins are also container images, <code>ghcr.io/mycroblog/&lt;plugin&gt;</code>.
+Source: <a href="https://github.com/mycroblog/plugin">github.com/mycroblog/plugin</a>.</p>
+</footer>
+</main>
+</body>
+</html>

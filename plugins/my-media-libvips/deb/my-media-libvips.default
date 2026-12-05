@@ -1,0 +1,7 @@
+# The configuration of my-media-libvips, which systemd reads for my-media-libvips.service.
+# After a change: systemctl restart my-media-libvips
+
+# The flags (my-media-libvips -h). The socket is the group's: to let mycroblog/my connect
+# to it, add the user it runs as to the group my-media-libvips, and give it the address
+# unix:///run/my-media-libvips/plugin.sock.
+ARGS="-address unix:///run/my-media-libvips/plugin.sock -socket-mode 0660"

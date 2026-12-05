@@ -1,0 +1,11 @@
+# The configuration of my-billing-neon, which systemd reads for my-billing-neon.service.
+# After a change: systemctl restart my-billing-neon
+
+# The flags (my-billing-neon -h). The socket is the group's: to let mycroblog/my connect
+# to it, add the user it runs as to the group my-billing-neon, and give it the address
+# unix:///run/my-billing-neon/plugin.sock.
+ARGS="-address unix:///run/my-billing-neon/plugin.sock -socket-mode 0660"
+
+# The API key and the organization. Without them the plugin starts, and every fetch answers OUTCOME_PERMISSION.
+NEON_API_KEY=
+NEON_ORG_ID=

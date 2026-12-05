@@ -1,0 +1,5 @@
+# The suites of the apt repository: for each, the image deb/test.sh installs a package in, and the description of its
+# Release. A plugin lists those it is released for in plugins/<plugin>/deb/suites.
+trixie debian:trixie Debian 13 (trixie)
+noble ubuntu:noble Ubuntu 24.04 LTS (noble)
+resolute ubuntu:resolute Ubuntu 26.04 LTS (resolute)

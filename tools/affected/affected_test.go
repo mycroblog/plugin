@@ -19,6 +19,7 @@ const goVersion = "1.27.4"
 //	internal/c          imported by plugin p2
 //	plugins/p1          imports internal/a and example.com/ext, which a replace points at third_party/ext1
 //	plugins/p2          imports internal/c
+//	deb                 the files the plugins' Debian packages share; only p1 has one
 var fixture = map[string]string{
 	"go.mod":                     "module github.com/mycroblog/plugin\n\ngo " + goVersion + "\n",
 	"README.md":                  "# fixture\n",
@@ -35,6 +36,9 @@ var fixture = map[string]string{
 	"plugins/p1/main.go":         "package main\n\nimport (\n\t\"example.com/ext\"\n\n\t\"github.com/mycroblog/plugin/internal/a\"\n)\n\nfunc main() { _, _ = a.A(), ext.E() }\n",
 	"plugins/p1/Dockerfile":      "FROM scratch\n",
 	"plugins/p1/README.md":       "# p1\n",
+	"plugins/p1/deb/nfpm.yaml":   "name: p1\n",
+	"deb/postinst":               "#!/bin/sh\n",
+	"deb/test.sh":                "#!/bin/sh\n",
 	"plugins/p2/go.mod":          pluginGoMod("p2"),
 	"plugins/p2/main.go":         "package main\n\nimport \"github.com/mycroblog/plugin/internal/c\"\n\nfunc main() { _ = c.C() }\n",
 }

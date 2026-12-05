@@ -10,7 +10,11 @@ Official plugins of [mycroblog/my](https://github.com/mycroblog/my). See [Plugin
 | [my-billing-neon](plugins/my-billing-neon) | `billing` | `BillingService.Fetch` with the consumption of a Neon organization |
 | [my-billing-mux](plugins/my-billing-mux) | `billing` | `BillingService.Fetch` with the lines of several billing plugins together |
 
-Each plugin's README says how to run it and what it does. Every plugin also serves the probe kind, so `my plugin test --kind probe <address>` checks it before anything else.
+Each plugin is a container image, `ghcr.io/mycroblog/<plugin>`, and a Debian package for Debian 13 (trixie), Ubuntu
+24.04 (noble), and Ubuntu 26.04 (resolute), from the apt repository at <https://plugins.mycroblog.dev>, which says how
+to add it (the media plugins are not on noble, whose ImageMagick, FFmpeg, and libvips are too old for them). Each
+plugin's README says how to run it and what it does. Every plugin also serves the probe kind, so
+`my plugin test --kind probe <address>` checks it before anything else.
 
 ## Layout
 
@@ -23,7 +27,8 @@ Each plugin's README says how to run it and what it does. Every plugin also serv
 │   ├── server/       # listener (unix://, http://, https://), HTTP/2, mutual TLS, bearer token, shutdown
 │   ├── probe/        # the probe kind
 │   └── media/        # the shared half of the media kinds
-├── plugins/          # one Go module per plugin, each with its own dependencies, Dockerfile, and plugin.yaml
+├── plugins/          # one Go module per plugin, each with its own dependencies, Dockerfile, plugin.yaml, and deb/
+├── deb/              # the Debian packages and their apt repository: build, check, publish (see below)
 ├── scripts/          # lint, vet, tidy, generate
 └── tools/            # the CI's tools and buf, kept in a module of their own so their dependencies stay out of the root
 ```
@@ -59,6 +64,23 @@ this repository in their direction, because CI decides what to test from the imp
 - `internal/<kind>` imports, of `gen/`, only its own kind, and no other `internal/` package but the shared ones;
 - `gen/` imports only `gen/`, and nothing outside `tools/` imports `tools/`;
 - an `internal/` package is either of a protocol kind or listed as shared in depcheck, named by what it does.
+
+### Debian packages
+
+A plugin with `plugins/<plugin>/deb/nfpm.yaml` is also a Debian package, for the suites of its `deb/suites`, with a
+systemd unit, a system user (sysusers.d), and its configuration in `/etc/default/<plugin>`. Its binary is that of its
+image; a plugin that links a library of its suite (`deb/Dockerfile`: my-media-libvips) is built in each suite instead.
+
+```sh
+./deb/package.sh my-media-ffmpeg 0.0.0-dev my-media-ffmpeg out   # the packages, of the image my-media-ffmpeg
+./deb/check.sh my-media-ffmpeg out [./my]                         # installed from a repository of their own, run by
+                                                                  # their unit, in each suite; with my, the contract too
+```
+
+CI runs both for each plugin it tests. A release publishes the packages, and `mycroblog-archive-keyring`, the keys
+(`deb/keyring/`), to the apt repository in Cloudflare R2 (`deb/upload.sh`): the repository is its signed `InRelease`
+and `Packages` files, which each publish adds to, and every version stays. The keys change in a pull request, with a
+new version of the keyring, before the signing key does: `deb/publish.sh` refuses a signing key that the keyring lacks.
 
 ### Regenerating the protocol code
 

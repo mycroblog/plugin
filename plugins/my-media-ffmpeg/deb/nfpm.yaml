@@ -1,0 +1,50 @@
+# The Debian package of my-media-ffmpeg: deb/build.sh builds it with nfpm, gives the variables, and puts the binary at
+# bin/my-media-ffmpeg beside the repository's files, which the other paths are relative to. The binary is that of the
+# plugin's image, so the package and the image run the same build.
+name: my-media-ffmpeg
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+release: ${DEB_RELEASE}
+section: net
+priority: optional
+maintainer: ${DEB_MAINTAINER}
+vendor: mycroblog
+homepage: https://github.com/mycroblog/plugin/tree/main/plugins/my-media-ffmpeg
+license: MIT
+description: |-
+  Media plugin of mycroblog/my for video and audio, with FFmpeg
+  Remuxes the videos and audio of a mycroblog/my instance with FFmpeg.
+depends:
+  # The plugin wants FFmpeg 7 or later, which noble lacks (6.1).
+  - ffmpeg (>= 7:7)
+  - systemd-standalone-sysusers | systemd-sysusers
+# The keys of the repository, so that apt keeps them up to date.
+recommends:
+  - mycroblog-archive-keyring
+contents:
+  - src: bin/my-media-ffmpeg
+    dst: /usr/bin/my-media-ffmpeg
+    file_info:
+      mode: 0755
+  - src: plugins/my-media-ffmpeg/deb/my-media-ffmpeg.service
+    dst: /usr/lib/systemd/system/my-media-ffmpeg.service
+  - src: plugins/my-media-ffmpeg/deb/my-media-ffmpeg.sysusers
+    dst: /usr/lib/sysusers.d/my-media-ffmpeg.conf
+  # It may hold secrets: root reads it, as systemd does, and the plugin gets its variables.
+  - src: plugins/my-media-ffmpeg/deb/my-media-ffmpeg.default
+    dst: /etc/default/my-media-ffmpeg
+    type: config|noreplace
+    file_info:
+      mode: 0600
+  - src: plugins/my-media-ffmpeg/README.md
+    dst: /usr/share/doc/my-media-ffmpeg/README.md
+  - src: plugins/my-media-ffmpeg/CHANGELOG.md
+    dst: /usr/share/doc/my-media-ffmpeg/CHANGELOG.md
+  - src: LICENSE
+    dst: /usr/share/doc/my-media-ffmpeg/copyright
+scripts:
+  postinstall: deb/postinst
+  preremove: deb/prerm
+  postremove: deb/postrm

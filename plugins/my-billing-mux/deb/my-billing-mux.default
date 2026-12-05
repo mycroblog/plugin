@@ -1,0 +1,11 @@
+# The configuration of my-billing-mux, which systemd reads for my-billing-mux.service.
+# After a change: systemctl restart my-billing-mux
+
+# The flags (my-billing-mux -h). The socket is the group's: to let mycroblog/my connect
+# to it, add the user it runs as to the group my-billing-mux, and give it the address
+# unix:///run/my-billing-mux/plugin.sock.
+ARGS="-address unix:///run/my-billing-mux/plugin.sock -socket-mode 0660"
+
+# The JSON file of the upstreams (/usr/share/doc/my-billing-mux/config.example.json). Without it the plugin starts, and
+# every fetch answers OUTCOME_NOT_ENABLED.
+MY_BILLING_MUX_CONFIG=

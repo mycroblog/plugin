@@ -219,6 +219,24 @@ jobs:
         env:
           PLUGIN: ${{ matrix.plugin }}
         run: GOWORK=off go run -C tools ./cmd/contract -root .. -plugin "$PLUGIN" -image "$PLUGIN" -my "$RUNNER_TEMP/bin/my"
+      - name: Whether the plugin has a Debian package
+        id: deb
+        env:
+          PLUGIN: ${{ matrix.plugin }}
+        run: |
+          if [ -f "plugins/$PLUGIN/deb/nfpm.yaml" ]; then
+            echo "has=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: The Debian packages install from a repository, and pass the contract through their unit, in each suite
+        if: steps.deb.outputs.has == 'true'
+        env:
+          PLUGIN: ${{ matrix.plugin }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils
+          ./deb/package.sh "$PLUGIN" 0.0.0-ci "$PLUGIN" "$RUNNER_TEMP/deb"
+          ./deb/check.sh "$PLUGIN" "$RUNNER_TEMP/deb" "$RUNNER_TEMP/bin/my"
 
   gate:
     needs: [plan, lint, unit, tools, plugin, contract]
