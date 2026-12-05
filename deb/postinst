@@ -1,0 +1,20 @@
+#!/bin/sh
+# The postinst of every plugin's package: dpkg names the package in DPKG_MAINTSCRIPT_PACKAGE, which is also the name of
+# its system user (sysusers.d) and of its unit.
+set -e
+
+pkg="$DPKG_MAINTSCRIPT_PACKAGE"
+
+case "$1" in
+configure)
+	systemd-sysusers "$pkg.conf"
+	if [ -d /run/systemd/system ]; then
+		systemctl daemon-reload
+		# Not started on a first install: the plugin needs its configuration, in /etc/default/$pkg, first. On an upgrade,
+		# restarted if it runs, so that it runs the new version.
+		if [ -n "$2" ]; then
+			systemctl try-restart "$pkg.service" || true
+		fi
+	fi
+	;;
+esac

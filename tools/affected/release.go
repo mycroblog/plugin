@@ -2,6 +2,7 @@ package affected
 
 import (
 	"context"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -14,11 +15,22 @@ import (
 //   - the harness: the CI, tools/ and scripts/ change no image, but .dockerignore and .tool-versions (see imageInputs) do;
 //   - plugin.yaml, which says what the contract tests check, is not in the image.
 //
+// A plugin with a Debian package (deb/) is also released when the files its package shares with the others change
+// (see packageInputs): its release is its image and its package, of the same version.
+//
 // The code a plugin builds counts as for CI: its own, that of the root module it imports, and the modules of its build.
 
 // imageInputs are the files outside plugins/ and the Go code that the images are built with: what the Dockerfiles may
 // copy, and the Go version they build with.
 var imageInputs = []string{".dockerignore", ".tool-versions"}
+
+// packageInputs are the files of the repository, beside the plugin's own, that the Debian package of a plugin is made
+// of, and those of the keyring, which every release publishes: they change the release of each plugin that has a
+// package (plugins/<plugin>/deb/nfpm.yaml).
+var packageInputs = []string{
+	"deb/build.sh", "deb/package.sh", "deb/maintainer.sh", "deb/postinst", "deb/prerm", "deb/postrm",
+	"deb/keyring.sh", "deb/keyring/nfpm.yaml", "deb/keyring/mycroblog-archive-keyring.asc",
+}
 
 // Release reports whether the image of the plugin changed since base, a revision (its last release), compared from its
 // merge base with HEAD, working tree included.
@@ -31,7 +43,10 @@ func Release(ctx context.Context, root, base, plugin string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if slices.ContainsFunc(changed, func(f string) bool { return slices.Contains(imageInputs, f) || ownImageFile(plugin, f) }) {
+	hasPackage := hasPackage(root, plugin)
+	if slices.ContainsFunc(changed, func(f string) bool {
+		return slices.Contains(imageInputs, f) || ownImageFile(plugin, f) || hasPackage && slices.Contains(packageInputs, f)
+	}) {
 		return true, nil
 	}
 	if len(changed) == 0 {
@@ -59,7 +74,8 @@ func Release(ctx context.Context, root, base, plugin string) (bool, error) {
 
 // Scope returns which files reach the image of the plugin, as the repository at root stands: the files of the plugin
 // but its tests, its Markdown and plugin.yaml; the code files of the packages of the repository its code builds; the
-// go.mod and go.sum of the modules of the repository in its build; and imageInputs.
+// go.mod and go.sum of the modules of the repository in its build; imageInputs; and, for a plugin with a Debian
+// package, packageInputs.
 //
 // It tells which commits since a release went into the next one. Whether there is a next one is Release's to say, which
 // compares the builds themselves: a commit can touch a go.sum without changing the build.
@@ -112,9 +128,12 @@ func Scope(ctx context.Context, root, plugin string) (func(file string) bool, er
 		}
 	}
 
+	hasPackage := hasPackage(root, plugin)
 	return func(f string) bool {
 		switch {
 		case slices.Contains(imageInputs, f), ownImageFile(plugin, f), modFiles[f]:
+			return true
+		case hasPackage && slices.Contains(packageInputs, f):
 			return true
 		case strings.HasPrefix(f, "plugins/"+plugin+"/"), path.Ext(f) == ".md", strings.HasSuffix(f, "_test.go"):
 			// The plugin's own files are ownImageFile's to say.
@@ -128,6 +147,12 @@ func Scope(ctx context.Context, root, plugin string) (func(file string) bool, er
 // Plugins returns the names of the plugins of the repository at root: the directories of plugins/ with a go.mod.
 func Plugins(root string) ([]string, error) {
 	return pluginNames(root)
+}
+
+// hasPackage reports whether the plugin is also released as a Debian package.
+func hasPackage(root, plugin string) bool {
+	_, err := os.Stat(filepath.Join(root, "plugins", plugin, "deb", "nfpm.yaml"))
+	return err == nil
 }
 
 // ownImageFile reports whether f is a file of the plugin that its image is made of: any file under plugins/<plugin>/

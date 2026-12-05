@@ -64,6 +64,21 @@ func TestRelease(t *testing.T) {
 			want:   map[string]bool{"p1": true, "p2": true},
 		},
 		{
+			name:   "a plugin's Debian package: that plugin",
+			change: map[string]string{"plugins/p1/deb/nfpm.yaml": "name: p1\nsection: net\n"},
+			want:   map[string]bool{"p1": true, "p2": false},
+		},
+		{
+			name:   "what the Debian packages share: the plugins that have one",
+			change: map[string]string{"deb/postinst": "#!/bin/sh\nset -e\n"},
+			want:   map[string]bool{"p1": true, "p2": false},
+		},
+		{
+			name:   "the test of the Debian packages: no image",
+			change: map[string]string{"deb/test.sh": "#!/bin/sh\nset -e\n"},
+			want:   map[string]bool{"p1": false, "p2": false},
+		},
+		{
 			name:   "Markdown: no image",
 			change: map[string]string{"README.md": "# changed\n", "plugins/p1/CHANGELOG.md": "# p1\n"},
 			want:   map[string]bool{"p1": false, "p2": false},
@@ -117,6 +132,9 @@ func TestScope(t *testing.T) {
 	for f, want := range map[string]bool{
 		"plugins/p1/main.go":         true,
 		"plugins/p1/Dockerfile":      true,
+		"plugins/p1/deb/nfpm.yaml":   true,
+		"deb/postinst":               true,
+		"deb/test.sh":                false,
 		"plugins/p1/go.mod":          true,
 		"plugins/p1/gone.go":         true, // a deleted file of the plugin
 		"internal/a/a.go":            true,

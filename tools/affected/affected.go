@@ -44,9 +44,9 @@ type Result struct {
 	Contract []string `json:"contract"`
 }
 
-// harness are the files whose change affects everything: the CI, the tools and scripts it runs, the Go version, and
-// what the images may copy.
-var harness = []string{".github/workflows/", "tools/", "scripts/", ".tool-versions", ".dockerignore"}
+// harness are the files whose change affects everything: the CI, the tools and scripts it runs (deb/ among them, which
+// every plugin's package shares), the Go version, and what the images may copy.
+var harness = []string{".github/workflows/", "tools/", "scripts/", "deb/", ".tool-versions", ".dockerignore"}
 
 // contractPin is the file that pins the version of the contract the plugins are tested against.
 const contractPin = "buf.gen.yaml"
