@@ -44,8 +44,23 @@ name="deb-test-$pkg-$suite-$$"
 docker run -d --name "$name" --privileged --cgroupns=private --tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
 	"${mounts[@]}" "$tag" > /dev/null
 trap 'docker rm -f "$name" > /dev/null' EXIT
-# degraded is up too: a container lacks some of a host's units.
-docker exec "$name" timeout 120 systemctl is-system-running --wait > /dev/null || true
+# systemd must be up before the test: its boot empties /tmp (tmpfiles.d), which apt-key of noble verifies in. Until
+# its bus is there, `systemctl is-system-running --wait` fails at once, so wait for the state itself; degraded is up
+# too, as a container lacks some of a host's units.
+state=
+for _ in $(seq 240); do
+	state=$(docker exec "$name" systemctl is-system-running 2> /dev/null || true)
+	case $state in running | degraded) break ;; esac
+	sleep 0.5
+done
+case $state in
+running | degraded) ;;
+*)
+	echo "systemd did not start in the container: ${state:-no bus}" >&2
+	docker logs "$name" >&2
+	exit 1
+	;;
+esac
 
 docker exec -i -e SUITE="$suite" -e pkg="$pkg" -e KINDS="$kinds" -e KNOWN="$known" -e MY="${my:+1}" "$name" bash -s <<'SCRIPT'
 set -euo pipefail
