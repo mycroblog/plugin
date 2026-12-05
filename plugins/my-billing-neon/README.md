@@ -135,6 +135,23 @@ and point the server at its URL, with the same token in `plugin_billing_token`:
 plugin_billing_address = "https://my-billing-neon-123456789012.asia-southeast1.run.app"
 ```
 
+## Debian and Ubuntu package
+
+On Debian 13 (trixie), Ubuntu 24.04 (noble), and Ubuntu 26.04 (resolute), for amd64 and arm64, from the apt repository of the plugins
+(<https://plugins.mycroblog.dev>, which says how to add it):
+
+```sh
+sudo apt install my-billing-neon
+sudoedit /etc/default/my-billing-neon       # its flags, in ARGS, and its variables
+sudo systemctl enable --now my-billing-neon
+sudo usermod -aG my-billing-neon <the user mycroblog/my runs as>
+```
+
+The unit runs the plugin as the user `my-billing-neon`, on the socket `unix:///run/my-billing-neon/plugin.sock`, which
+the members of the group `my-billing-neon` may connect to. It does not start on install, and an upgrade restarts it if
+it runs. Its API key and organization are `NEON_API_KEY` and `NEON_ORG_ID` in `/etc/default/my-billing-neon`, which only
+root reads.
+
 ## Flags
 
 | Flag | Default | Description |

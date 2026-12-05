@@ -1,0 +1,50 @@
+# The Debian package of my-billing-neon: deb/build.sh builds it with nfpm, gives the variables, and puts the binary at
+# bin/my-billing-neon beside the repository's files, which the other paths are relative to. The binary is that of the
+# plugin's image, so the package and the image run the same build.
+name: my-billing-neon
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+release: ${DEB_RELEASE}
+section: net
+priority: optional
+maintainer: ${DEB_MAINTAINER}
+vendor: mycroblog
+homepage: https://github.com/mycroblog/plugin/tree/main/plugins/my-billing-neon
+license: MIT
+description: |-
+  Billing plugin of mycroblog/my for the costs of a Neon organization
+  Imports the costs of a Neon organization into the costs of a mycroblog/my
+  instance, priced from the daily consumption of its projects.
+depends:
+  - ca-certificates
+  - systemd-standalone-sysusers | systemd-sysusers
+# The keys of the repository, so that apt keeps them up to date.
+recommends:
+  - mycroblog-archive-keyring
+contents:
+  - src: bin/my-billing-neon
+    dst: /usr/bin/my-billing-neon
+    file_info:
+      mode: 0755
+  - src: plugins/my-billing-neon/deb/my-billing-neon.service
+    dst: /usr/lib/systemd/system/my-billing-neon.service
+  - src: plugins/my-billing-neon/deb/my-billing-neon.sysusers
+    dst: /usr/lib/sysusers.d/my-billing-neon.conf
+  # It may hold secrets: root reads it, as systemd does, and the plugin gets its variables.
+  - src: plugins/my-billing-neon/deb/my-billing-neon.default
+    dst: /etc/default/my-billing-neon
+    type: config|noreplace
+    file_info:
+      mode: 0600
+  - src: plugins/my-billing-neon/README.md
+    dst: /usr/share/doc/my-billing-neon/README.md
+  - src: plugins/my-billing-neon/CHANGELOG.md
+    dst: /usr/share/doc/my-billing-neon/CHANGELOG.md
+  - src: LICENSE
+    dst: /usr/share/doc/my-billing-neon/copyright
+scripts:
+  postinstall: deb/postinst
+  preremove: deb/prerm
+  postremove: deb/postrm
