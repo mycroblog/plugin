@@ -1,0 +1,7 @@
+# The configuration of my-media-imagemagick, which systemd reads for my-media-imagemagick.service.
+# After a change: systemctl restart my-media-imagemagick
+
+# The flags (my-media-imagemagick -h). The socket is the group's: to let mycroblog/my connect
+# to it, add the user it runs as to the group my-media-imagemagick, and give it the address
+# unix:///run/my-media-imagemagick/plugin.sock.
+ARGS="-address unix:///run/my-media-imagemagick/plugin.sock -socket-mode 0660"

@@ -1,0 +1,45 @@
+[Unit]
+Description=my-media-imagemagick, a media plugin of mycroblog/my for images, with ImageMagick
+Documentation=https://github.com/mycroblog/plugin/tree/main/plugins/my-media-imagemagick
+
+[Service]
+Type=exec
+User=my-media-imagemagick
+Group=my-media-imagemagick
+EnvironmentFile=/etc/default/my-media-imagemagick
+# The policy of the plugin (policy.xml), beside the system's, which ImageMagick reads too.
+Environment=MAGICK_CONFIGURE_PATH=/usr/share/my-media-imagemagick
+ExecStart=/usr/bin/my-media-imagemagick $ARGS
+Restart=on-failure
+# /run/my-media-imagemagick holds the socket; the group may reach it.
+RuntimeDirectory=my-media-imagemagick
+RuntimeDirectoryMode=0750
+
+# The plugin and the ImageMagick it runs read and write the files of each call in a temporary directory of their own.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# A call the filter denies fails, rather than kills the plugin or a command it runs.
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

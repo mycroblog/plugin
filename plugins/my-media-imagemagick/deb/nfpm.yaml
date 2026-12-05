@@ -1,0 +1,55 @@
+# The Debian package of my-media-imagemagick: deb/build.sh builds it with nfpm, gives the variables, and puts the binary at
+# bin/my-media-imagemagick beside the repository's files, which the other paths are relative to. The binary is that of the
+# plugin's image, so the package and the image run the same build.
+name: my-media-imagemagick
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+release: ${DEB_RELEASE}
+section: net
+priority: optional
+maintainer: ${DEB_MAINTAINER}
+vendor: mycroblog
+homepage: https://github.com/mycroblog/plugin/tree/main/plugins/my-media-imagemagick
+license: MIT
+description: |-
+  Media plugin of mycroblog/my for images, with ImageMagick 7
+  Processes the images of a mycroblog/my instance with ImageMagick 7, under a
+  policy of its own that allows only the formats it reads and writes.
+depends:
+  - imagemagick (>= 8:7)
+  - icc-profiles-free
+  - libheif-plugin-dav1d
+  - libheif-plugin-libde265
+  - systemd-standalone-sysusers | systemd-sysusers
+# The keys of the repository, so that apt keeps them up to date.
+recommends:
+  - mycroblog-archive-keyring
+contents:
+  - src: bin/my-media-imagemagick
+    dst: /usr/bin/my-media-imagemagick
+    file_info:
+      mode: 0755
+  - src: plugins/my-media-imagemagick/deb/my-media-imagemagick.service
+    dst: /usr/lib/systemd/system/my-media-imagemagick.service
+  - src: plugins/my-media-imagemagick/deb/my-media-imagemagick.sysusers
+    dst: /usr/lib/sysusers.d/my-media-imagemagick.conf
+  # It may hold secrets: root reads it, as systemd does, and the plugin gets its variables.
+  - src: plugins/my-media-imagemagick/deb/my-media-imagemagick.default
+    dst: /etc/default/my-media-imagemagick
+    type: config|noreplace
+    file_info:
+      mode: 0600
+  - src: plugins/my-media-imagemagick/policy.xml
+    dst: /usr/share/my-media-imagemagick/policy.xml
+  - src: plugins/my-media-imagemagick/README.md
+    dst: /usr/share/doc/my-media-imagemagick/README.md
+  - src: plugins/my-media-imagemagick/CHANGELOG.md
+    dst: /usr/share/doc/my-media-imagemagick/CHANGELOG.md
+  - src: LICENSE
+    dst: /usr/share/doc/my-media-imagemagick/copyright
+scripts:
+  postinstall: deb/postinst
+  preremove: deb/prerm
+  postremove: deb/postrm
