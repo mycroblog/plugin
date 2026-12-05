@@ -116,6 +116,24 @@ The last one fetches from every upstream, and so from their providers.
 
 An upstream on Cloud Run, behind its front end that terminates TLS, is an `https://` address with its `token_file`.
 
+## Debian and Ubuntu package
+
+On Debian 13 (trixie), Ubuntu 24.04 (noble), and Ubuntu 26.04 (resolute), for amd64 and arm64, from the apt repository of the plugins
+(<https://plugins.mycroblog.dev>, which says how to add it):
+
+```sh
+sudo apt install my-billing-mux
+sudoedit /etc/default/my-billing-mux       # its flags, in ARGS, and its variables
+sudo systemctl enable --now my-billing-mux
+sudo usermod -aG my-billing-mux <the user mycroblog/my runs as>
+```
+
+The unit runs the plugin as the user `my-billing-mux`, on the socket `unix:///run/my-billing-mux/plugin.sock`, which the
+members of the group `my-billing-mux` may connect to. It does not start on install, and an upgrade restarts it if it
+runs. Its upstreams are the JSON file that `MY_BILLING_MUX_CONFIG` names in `/etc/default/my-billing-mux`.
+`/usr/share/doc/my-billing-mux/config.example.json` has the socket of my-billing-neon on the same host, which needs the
+plugin's user in its group: `sudo usermod -aG my-billing-neon my-billing-mux`.
+
 ## Flags
 
 | Flag | Default | Description |

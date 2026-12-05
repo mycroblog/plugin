@@ -1,0 +1,46 @@
+[Unit]
+Description=my-billing-mux, a billing plugin of mycroblog/my of several billing plugins
+Documentation=https://github.com/mycroblog/plugin/tree/main/plugins/my-billing-mux
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=my-billing-mux
+Group=my-billing-mux
+EnvironmentFile=/etc/default/my-billing-mux
+ExecStart=/usr/bin/my-billing-mux $ARGS
+Restart=on-failure
+# /run/my-billing-mux holds the socket; the group may reach it.
+RuntimeDirectory=my-billing-mux
+RuntimeDirectoryMode=0750
+
+# The plugin reads its configuration and the files it names, and calls its upstreams over the network or their
+# sockets: an upstream's socket of this host needs this user in its group (usermod -aG <group> my-billing-mux).
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# A call the filter denies fails, rather than kills the plugin or a command it runs.
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
