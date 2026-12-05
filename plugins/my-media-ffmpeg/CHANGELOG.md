@@ -1,5 +1,15 @@
 # Changelog of my-media-ffmpeg
 
+## 0.3.0 (2026-12-05)
+
+### Features
+
+- release as a Debian package ([85e44c4](https://github.com/mycroblog/plugin/commit/85e44c4e78d715bfda410db7b2cbd83111ff809e))
+
+### Other changes
+
+- release the plugins as Debian packages, from an apt repository in R2 ([e220095](https://github.com/mycroblog/plugin/commit/e220095d046565b300f0b680a0244ff5875b7ca9))
+
 ## 0.2.0 (2026-11-29)
 
 ### Features

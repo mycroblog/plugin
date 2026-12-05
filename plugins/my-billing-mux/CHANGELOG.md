@@ -1,5 +1,15 @@
 # Changelog of my-billing-mux
 
+## 0.2.0 (2026-12-05)
+
+### Features
+
+- release as a Debian package ([378b5aa](https://github.com/mycroblog/plugin/commit/378b5aa1a817b9f1e9506a168d74138705506a25))
+
+### Other changes
+
+- release the plugins as Debian packages, from an apt repository in R2 ([e220095](https://github.com/mycroblog/plugin/commit/e220095d046565b300f0b680a0244ff5875b7ca9))
+
 ## 0.1.0 (2026-12-04)
 
 First release.
