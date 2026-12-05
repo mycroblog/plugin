@@ -1,10 +1,11 @@
 # The package of the keys of the apt repository: deb/keyring.sh builds it with nfpm, and puts the keys at keyring.asc
-# beside the repository's files. A change of the keys (mycroblog-archive-keyring.asc) needs a new version here: the
-# repository refuses another file of a version it publishes.
+# beside the repository's files. A change of the keys (mycroblog-archive-keyring.asc), or of this file, needs a new
+# version here, YYYY.M.D[.N], whose date is the time of the files: the repository refuses another file of a version it
+# publishes.
 name: mycroblog-archive-keyring
 arch: all
 platform: linux
-version: 2026.12.5
+version: 2026.12.5.1
 version_schema: none
 release: "1"
 section: misc
