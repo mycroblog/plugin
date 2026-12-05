@@ -1,5 +1,15 @@
 # Changelog of my-media-libvips
 
+## 0.3.0 (2026-12-05)
+
+### Features
+
+- release as a Debian package ([ab024a1](https://github.com/mycroblog/plugin/commit/ab024a1856e59b40d496905787754e80eede7fdc))
+
+### Other changes
+
+- release the plugins as Debian packages, from an apt repository in R2 ([e220095](https://github.com/mycroblog/plugin/commit/e220095d046565b300f0b680a0244ff5875b7ca9))
+
 ## 0.2.0 (2026-11-29)
 
 ### Features

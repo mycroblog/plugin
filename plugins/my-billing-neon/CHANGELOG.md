@@ -1,5 +1,15 @@
 # Changelog of my-billing-neon
 
+## 0.4.0 (2026-12-05)
+
+### Features
+
+- release as a Debian package ([f6b2b2a](https://github.com/mycroblog/plugin/commit/f6b2b2a79719b6a65998ad4cbfd8e023020eb8f8))
+
+### Other changes
+
+- release the plugins as Debian packages, from an apt repository in R2 ([e220095](https://github.com/mycroblog/plugin/commit/e220095d046565b300f0b680a0244ff5875b7ca9))
+
 ## 0.3.0 (2026-12-04)
 
 ### Features
