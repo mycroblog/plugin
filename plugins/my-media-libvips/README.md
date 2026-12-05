@@ -172,6 +172,23 @@ The plugin checks the server's limits against the header of the image before lib
 GIF and of a WebP it counts and measures itself, from their blocks and chunks, so an image built to expand in memory
 is refused instead of filling it.
 
+## Debian and Ubuntu package
+
+On Debian 13 (trixie) and Ubuntu 26.04 (resolute), for amd64 and arm64, from the apt repository of the plugins
+(<https://plugins.mycroblog.dev>, which says how to add it):
+
+```sh
+sudo apt install my-media-libvips
+sudoedit /etc/default/my-media-libvips       # its flags, in ARGS, and its variables
+sudo systemctl enable --now my-media-libvips
+sudo usermod -aG my-media-libvips <the user mycroblog/my runs as>
+```
+
+The unit runs the plugin as the user `my-media-libvips`, on the socket `unix:///run/my-media-libvips/plugin.sock`, which
+the members of the group `my-media-libvips` may connect to. It does not start on install, and an upgrade restarts it if
+it runs. The package of each suite is built against that suite's libvips, and its integration tests pass there first.
+Not on noble, whose libvips 8.15 crashes on animated images.
+
 ## Running it without Docker
 
 You need libvips 8.15 or later, built with JPEG, PNG, GIF (cgif), WebP, and lcms support, and its headers and

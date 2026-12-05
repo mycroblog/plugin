@@ -1,0 +1,51 @@
+# The Debian package of my-media-libvips: deb/build.sh builds it with nfpm, gives the variables, and puts the binary at
+# bin/my-media-libvips beside the repository's files, which the other paths are relative to. The binary is built for each suite, against its libvips (deb/Dockerfile).
+name: my-media-libvips
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+release: ${DEB_RELEASE}
+section: net
+priority: optional
+maintainer: ${DEB_MAINTAINER}
+vendor: mycroblog
+homepage: https://github.com/mycroblog/plugin/tree/main/plugins/my-media-libvips
+license: MIT
+description: |-
+  Media plugin of mycroblog/my for images, with libvips
+  Processes the images of a mycroblog/my instance with libvips, which it links.
+depends:
+  # libvips 8.15 (noble) crashes on animated images.
+  - libvips42t64 (>= 8.16)
+  - libheif-plugin-dav1d
+  - libheif-plugin-libde265
+  - systemd-standalone-sysusers | systemd-sysusers
+# The keys of the repository, so that apt keeps them up to date.
+recommends:
+  - mycroblog-archive-keyring
+contents:
+  - src: bin/my-media-libvips
+    dst: /usr/bin/my-media-libvips
+    file_info:
+      mode: 0755
+  - src: plugins/my-media-libvips/deb/my-media-libvips.service
+    dst: /usr/lib/systemd/system/my-media-libvips.service
+  - src: plugins/my-media-libvips/deb/my-media-libvips.sysusers
+    dst: /usr/lib/sysusers.d/my-media-libvips.conf
+  # It may hold secrets: root reads it, as systemd does, and the plugin gets its variables.
+  - src: plugins/my-media-libvips/deb/my-media-libvips.default
+    dst: /etc/default/my-media-libvips
+    type: config|noreplace
+    file_info:
+      mode: 0600
+  - src: plugins/my-media-libvips/README.md
+    dst: /usr/share/doc/my-media-libvips/README.md
+  - src: plugins/my-media-libvips/CHANGELOG.md
+    dst: /usr/share/doc/my-media-libvips/CHANGELOG.md
+  - src: LICENSE
+    dst: /usr/share/doc/my-media-libvips/copyright
+scripts:
+  postinstall: deb/postinst
+  preremove: deb/prerm
+  postremove: deb/postrm
