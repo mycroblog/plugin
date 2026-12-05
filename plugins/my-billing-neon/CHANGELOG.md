@@ -1,5 +1,11 @@
 # Changelog of my-billing-neon
 
+## 0.4.1 (2026-12-05)
+
+### Fixes
+
+- **deb:** build the same keyring package in every release ([12fb9aa](https://github.com/mycroblog/plugin/commit/12fb9aa8ccb3c7ee28302fec77bd45a76cbaee1f))
+
 ## 0.4.0 (2026-12-05)
 
 ### Features
