@@ -13,7 +13,9 @@
 # <repo-dir> has what to upload (deb/upload.sh), in this order:
 #
 #   1. pool/, with the packages added (only those: the others are already published), and the Packages files under
-#      by-hash/, which a client that reads a new InRelease asks for, whatever the order or the cache of the rest;
+#      by-hash/SHA256/, which a client that reads a new InRelease asks for, whatever the order or the cache of the rest.
+#      Release lists SHA256 alone: apt asks by-hash/ for the strongest hash it lists, and falls back on the names,
+#      which a publish writes last;
 #   2. dists/<suite>/InRelease of each suite, which is the publish: a client trusts what it names;
 #   3. dists/<suite>/{Release,Release.gpg} and the Packages files by their names, for the clients that ask for those;
 #
@@ -198,6 +200,9 @@ for s in "${all[@]}"; do
 		-o APT::FTPArchive::Release::Components=main \
 		-o APT::FTPArchive::Release::Description="The plugins of mycroblog/my, for $description" \
 		-o APT::FTPArchive::Release::Acquire-By-Hash=yes \
+		-o APT::FTPArchive::Release::MD5=false \
+		-o APT::FTPArchive::Release::SHA1=false \
+		-o APT::FTPArchive::Release::SHA512=false \
 		release .) > "$tmp/Release"
 	mv "$tmp/Release" "$dist/Release"
 	"${sign[@]}" --clearsign --output "$dist/InRelease" "$dist/Release" <<< "${APT_SIGNING_KEY_PASSPHRASE:-}"
