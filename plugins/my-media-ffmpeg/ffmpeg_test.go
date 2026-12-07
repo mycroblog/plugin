@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -23,7 +24,7 @@ const (
 
 func remuxer(t *testing.T) *Remuxer {
 	t.Helper()
-	r := &Remuxer{FFmpeg: "ffmpeg", FFprobe: "ffprobe"}
+	r := &Remuxer{FFmpeg: "ffmpeg", FFprobe: "ffprobe", HEVC: true}
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		skip(t, "FFmpeg is not installed")
 	}
@@ -91,18 +92,24 @@ func noSecrets(t *testing.T, name string, data []byte) {
 // streams lists the codec type and name of each stream of a file, such as "video:h264 audio:aac".
 func streams(t *testing.T, data []byte) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "probe")
-	os.WriteFile(path, data, 0o600)
-	out, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "csv=p=0:nk=1", path).Output()
-	if err != nil {
-		t.Fatalf("ffprobe: %v", err)
-	}
 	var s []string
-	for line := range strings.Lines(strings.TrimSpace(string(out))) {
+	for line := range strings.Lines(ffprobe(t, data, "stream=codec_type,codec_name")) {
 		name, typ, _ := strings.Cut(strings.TrimSpace(line), ",")
 		s = append(s, typ+":"+name)
 	}
 	return strings.Join(s, " ")
+}
+
+// ffprobe returns the entries of a file, one line of comma-separated values for each stream or section.
+func ffprobe(t *testing.T, data []byte, entries string, args ...string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "probe")
+	os.WriteFile(path, data, 0o600)
+	out, err := exec.Command("ffprobe", append(append([]string{"-v", "error"}, args...), "-show_entries", entries, "-of", "csv=p=0:nk=1", path)...).Output()
+	if err != nil {
+		t.Fatalf("ffprobe: %v", err)
+	}
+	return strings.TrimSpace(string(out))
 }
 
 var meta = []string{"-metadata", "title=" + secretTitle, "-metadata", "comment=" + secretComment, "-metadata", "creation_time=2026-01-01T00:00:00Z"}
@@ -254,4 +261,131 @@ func skip(t *testing.T, why string) {
 		t.Fatal(why + ", and MY_PLUGIN_REQUIRE_TOOLS is set")
 	}
 	t.Skip(why)
+}
+
+// hevcRemuxer is remuxer, which must convert HEVC with the tools of the image.
+func hevcRemuxer(t *testing.T) *Remuxer {
+	t.Helper()
+	r := remuxer(t)
+	if !r.convertsHEVC {
+		skip(t, fmt.Sprintf("FFmpeg cannot convert HEVC: %v", r.hevcErr))
+	}
+	if got := r.InputVideoCodecs(); len(got) != 1 || got[0] != mediav1.VideoCodec_VIDEO_CODEC_HEVC {
+		t.Fatalf("InputVideoCodecs = %v, want HEVC", got)
+	}
+	return r
+}
+
+// hevc makes a QuickTime movie as a phone records one in "high efficiency": HEVC in hvc1 and AAC, a location, a title,
+// and a date. args come before the output's options, such as the pixel format and the colors of the video.
+func hevc(t *testing.T, size string, seconds int, args ...string) []byte {
+	t.Helper()
+	d := strconv.Itoa(seconds)
+	in := []string{"-f", "lavfi", "-i", "testsrc2=size=" + size + ":rate=30:duration=" + d, "-f", "lavfi", "-i", "sine=duration=" + d,
+		"-c:v", "libx265", "-tag:v", "hvc1", "-x265-params", "log-level=error", "-c:a", "aac", "-metadata", "location=" + secretLocation}
+	in = append(append(in, args...), meta...)
+	data := generate(t, "in.mov", append(in, "-f", "mov")...)
+	if got := streams(t, data); got != "video:hevc audio:aac" {
+		t.Fatalf("the test file has the streams %q", got)
+	}
+	return data
+}
+
+func TestHEVC(t *testing.T) {
+	r := hevcRemuxer(t)
+	for _, tt := range []struct {
+		name string
+		args []string
+		// color is the pixel format and transfer of the output's video.
+		color string
+	}{
+		{"SDR", []string{"-pix_fmt", "yuv420p"}, "yuv420p,unknown"},
+		{"10-bit SDR", []string{"-pix_fmt", "yuv420p10le"}, "yuv420p,unknown"},
+		// As an iPhone records HDR: HLG in BT.2020, which converts to BT.709.
+		{"HLG", []string{"-pix_fmt", "yuv420p10le", "-color_primaries", "bt2020", "-color_trc", "arib-std-b67", "-colorspace", "bt2020nc",
+			"-x265-params", "log-level=error:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc"}, "yuv420p,bt709"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			data := hevc(t, "320x240", 1, tt.args...)
+			res := remux(t, r, mediav1.AVKind_AV_KIND_VIDEO, limits(), data)
+			if res.Outcome != mediav1.Outcome_OUTCOME_OK || len(res.Outputs) != 1 {
+				t.Fatalf("outcome %v with %d outputs, want OK and the body", res.Outcome, len(res.Outputs))
+			}
+			body := outputs(t, res)[mediav1.Output_OUTPUT_AV_BODY]
+			if f := media.SniffAV(body); f != mediav1.Format_FORMAT_MP4 || res.Outputs[0].Format != f {
+				t.Errorf("body is %v, declared %v", f, res.Outputs[0].Format)
+			}
+			if got := streams(t, body); got != "video:h264 audio:aac" {
+				t.Errorf("body streams = %q", got)
+			}
+			// ffprobe writes the profile before the dimensions, whatever the order asked.
+			if got := ffprobe(t, body, "stream=profile,width,height,pix_fmt,color_transfer", "-select_streams", "v"); got != "High,320,240,"+tt.color {
+				t.Errorf("video = %q, want High,320,240,%s", got, tt.color)
+			}
+			noSecrets(t, "body", body)
+			again := outputs(t, remux(t, r, mediav1.AVKind_AV_KIND_VIDEO, limits(), data))[mediav1.Output_OUTPUT_AV_BODY]
+			if !bytes.Equal(body, again) {
+				t.Error("the body differs between two calls")
+			}
+		})
+	}
+}
+
+func TestHEVCRotated(t *testing.T) {
+	r := hevcRemuxer(t)
+	// A phone held upright records landscape frames and a display matrix that turns them.
+	path := filepath.Join(t.TempDir(), "landscape.mov")
+	os.WriteFile(path, hevc(t, "320x240", 1, "-pix_fmt", "yuv420p"), 0o600)
+	data := generate(t, "in.mov", "-display_rotation:v:0", "90", "-i", path, "-c", "copy", "-f", "mov")
+	if got := ffprobe(t, data, "stream_side_data=rotation", "-select_streams", "v"); got != "90" && got != "-90" {
+		t.Fatalf("the test file has the rotation %q", got)
+	}
+	body := outputs(t, remux(t, r, mediav1.AVKind_AV_KIND_VIDEO, limits(), data))[mediav1.Output_OUTPUT_AV_BODY]
+	// The conversion turns the frames, and leaves no matrix to turn them again.
+	if got := ffprobe(t, body, "stream=width,height:stream_side_data=rotation", "-select_streams", "v"); got != "240,320" {
+		t.Errorf("video = %q, want 240,320 without a rotation", got)
+	}
+}
+
+func TestHEVCWithinMaxBytes(t *testing.T) {
+	r := hevcRemuxer(t)
+	data := hevc(t, "640x480", 4, "-pix_fmt", "yuv420p", "-b:v", "2M")
+	l := limits()
+	l.MaxBytes = int64(len(data)) / 2
+	res := remux(t, r, mediav1.AVKind_AV_KIND_VIDEO, l, data)
+	if res.Outcome != mediav1.Outcome_OUTCOME_OK {
+		t.Fatalf("outcome = %v", res.Outcome)
+	}
+	if body := outputs(t, res)[mediav1.Output_OUTPUT_AV_BODY]; int64(len(body)) > l.MaxBytes {
+		t.Errorf("body of %d bytes, more than the %d of the limit", len(body), l.MaxBytes)
+	}
+
+	// A limit that leaves no room for the video.
+	l.MaxBytes = 200 << 10
+	if res := remux(t, r, mediav1.AVKind_AV_KIND_VIDEO, l, data); res.Outcome != mediav1.Outcome_OUTCOME_TOO_LARGE || len(res.Outputs) != 0 {
+		t.Errorf("outcome = %v with %d outputs, want too large and none", res.Outcome, len(res.Outputs))
+	}
+}
+
+func TestHEVCNotDeclared(t *testing.T) {
+	r := hevcRemuxer(t)
+	data := hevc(t, "320x240", 1, "-pix_fmt", "yuv420p")
+	off := &Remuxer{FFmpeg: r.FFmpeg, FFprobe: r.FFprobe}
+	if err := off.check(); err != nil {
+		t.Fatal(err)
+	}
+	if got := off.InputVideoCodecs(); len(got) != 0 {
+		t.Errorf("InputVideoCodecs without -hevc = %v", got)
+	}
+	if res := remux(t, off, mediav1.AVKind_AV_KIND_VIDEO, limits(), data); res.Outcome != mediav1.Outcome_OUTCOME_UNSUPPORTED_CODEC {
+		t.Errorf("outcome without -hevc = %v, want unsupported codec", res.Outcome)
+	}
+
+	// HEVC reaches Remux only in an MP4 or a QuickTime movie; in another container it stays refused.
+	mkv := filepath.Join(t.TempDir(), "in.mov")
+	os.WriteFile(mkv, data, 0o600)
+	webm := generate(t, "in.webm", "-i", mkv, "-c", "copy", "-f", "matroska")
+	if res := remux(t, r, mediav1.AVKind_AV_KIND_VIDEO, limits(), webm); res.Outcome == mediav1.Outcome_OUTCOME_OK {
+		t.Errorf("outcome of HEVC in Matroska = %v, want a refusal", res.Outcome)
+	}
 }

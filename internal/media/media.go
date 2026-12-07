@@ -79,6 +79,10 @@ type AVRemuxer interface {
 	// Remux answers an outcome for a file it refuses, and an error for a failure of its own, which the service answers
 	// as OUTCOME_TEMPORARY.
 	Remux(ctx context.Context, in AV) (AVResult, error)
+	// InputVideoCodecs returns the video codecs that Remux converts to H.264, beyond H.264, VP8, VP9, and AV1, which it
+	// copies: VIDEO_CODEC_HEVC or none. Describe answers them; the server sends a video of such a codec, in an MP4 or a
+	// QuickTime movie, only once it is declared, and requires H.264 back.
+	InputVideoCodecs() []mediav1.VideoCodec
 }
 
 // Output is one output, held in a file.
@@ -94,7 +98,8 @@ type Output struct {
 
 // Options configure the service.
 type Options struct {
-	// Images serves Process and Describe, and AV serves Remux. A nil one answers Unimplemented.
+	// Images serves Process, and AV serves Remux; a nil one answers Unimplemented. Describe answers what each that is set
+	// declares, and Unimplemented when neither is.
 	Images ImageProcessor
 	AV     AVRemuxer
 	// Concurrency bounds the calls processed at once; further calls wait. Zero or less is 1.
@@ -123,13 +128,20 @@ type service struct {
 	slots chan struct{}
 }
 
-// Describe answers the input formats of Images. It takes no slot: the server calls it at start and every 5 minutes, and
-// a busy plugin must still answer it.
+// Describe answers the input formats of Images and the input video codecs of AV; the server reads the one of the kind it
+// asks for. It takes no slot: the server calls it at start and every 5 minutes, and a busy plugin must still answer it.
 func (s *service) Describe(context.Context, *connect.Request[mediav1.DescribeRequest]) (*connect.Response[mediav1.DescribeResponse], error) {
-	if s.o.Images == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this plugin does not process images"))
+	if s.o.Images == nil && s.o.AV == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this plugin processes no media"))
 	}
-	return connect.NewResponse(&mediav1.DescribeResponse{InputFormats: s.o.Images.InputFormats()}), nil
+	res := &mediav1.DescribeResponse{}
+	if s.o.Images != nil {
+		res.InputFormats = s.o.Images.InputFormats()
+	}
+	if s.o.AV != nil {
+		res.InputVideoCodecs = s.o.AV.InputVideoCodecs()
+	}
+	return connect.NewResponse(res), nil
 }
 
 func (s *service) Process(ctx context.Context, stream *connect.BidiStream[mediav1.ProcessRequest, mediav1.ProcessResponse]) error {

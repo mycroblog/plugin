@@ -55,10 +55,26 @@ func TestDescribe(t *testing.T) {
 		t.Errorf("input formats = %v", got)
 	}
 
-	// A plugin without images, as one of video only, declares none: the server keeps the built-in formats.
+	if got := res.Msg.GetInputVideoCodecs(); len(got) != 0 {
+		t.Errorf("input video codecs of a plugin of images = %v", got)
+	}
+
+	// A plugin of video and audio declares its codecs, and no format of images.
+	res, err = newClient(t, Options{AV: av{}}).Describe(context.Background(), connect.NewRequest(&mediav1.DescribeRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := res.Msg.GetInputVideoCodecs(); !slices.Equal(got, []mediav1.VideoCodec{mediav1.VideoCodec_VIDEO_CODEC_HEVC}) {
+		t.Errorf("input video codecs = %v", got)
+	}
+	if got := res.Msg.GetInputFormats(); len(got) != 0 {
+		t.Errorf("input formats of a plugin of video = %v", got)
+	}
+
+	// A plugin of neither declares none: the server keeps the built-in formats and codecs.
 	_, err = newClient(t, Options{}).Describe(context.Background(), connect.NewRequest(&mediav1.DescribeRequest{}))
 	if connect.CodeOf(err) != connect.CodeUnimplemented {
-		t.Errorf("Describe without images: %v, want unimplemented", err)
+		t.Errorf("Describe without images or video: %v, want unimplemented", err)
 	}
 }
 
@@ -243,8 +259,12 @@ func TestTempDir(t *testing.T) {
 	}
 }
 
-// av returns its input as the body, and a cover.
+// av returns its input as the body, and a cover, and declares HEVC.
 type av struct{}
+
+func (av) InputVideoCodecs() []mediav1.VideoCodec {
+	return []mediav1.VideoCodec{mediav1.VideoCodec_VIDEO_CODEC_HEVC}
+}
 
 func (av) Remux(_ context.Context, in AV) (AVResult, error) {
 	cover := filepath.Join(in.Dir, "cover.png")
