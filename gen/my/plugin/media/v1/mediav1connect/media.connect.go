@@ -68,21 +68,27 @@ type MediaServiceClient interface {
 	// The server reads 2 × limits.max_bytes in all at most.
 	Process(context.Context) *connect.BidiStreamForClient[v1.ProcessRequest, v1.ProcessResponse]
 	// Remux writes the streams of a video or audio file again, in the same container, without metadata: tags, titles,
-	// dates, locations, embedded pictures, and tracks other than the video and audio. It never transcodes. The same input
-	// gives the same output. It lasts plugin_media_video_timeout or plugin_media_audio_timeout at most, as head.kind says.
+	// dates, locations, embedded pictures, and tracks other than the video and audio. It transcodes only a video whose
+	// codec the plugin declared in DescribeResponse.input_video_codecs: that video track becomes H.264, and the output
+	// still fits limits.max_bytes, a bitrate the plugin chooses for it. Every other stream is copied as it is. The same
+	// input gives the same output. It lasts plugin_media_video_timeout or plugin_media_audio_timeout at most, as head.kind
+	// says.
 	//
 	// The server sends RemuxRequest.head first, then the file in chunks, then closes its side. The plugin answers
 	// RemuxResponse.head; with OUTCOME_OK, it then sends the part OUTPUT_AV_BODY and its chunks, and the part
 	// OUTPUT_AV_COVER and its chunks when the file embeds a cover picture (ID3 APIC, MP4 covr). The server reads the body
 	// up to limits.max_bytes, and the cover up to its own limit of an image.
 	Remux(context.Context) *connect.BidiStreamForClient[v1.RemuxRequest, v1.RemuxResponse]
-	// Describe says which formats of images Process accepts beyond JPEG, PNG, GIF, and WebP, which it always accepts. The
-	// server reads FORMAT_AVIF, FORMAT_HEIC, and FORMAT_APNG and ignores the other values. It calls Describe at start, every
-	// 5 minutes, and before it processes such a file without a declaration, never in the request of an upload. It accepts
-	// an upload in a declared format once it has read the file's dimensions and frames from its headers and checked them
-	// against the limits; it never decodes such a file itself. Until a declaration arrives, while the plugin does not
+	// Describe says which formats of images Process accepts beyond JPEG, PNG, GIF, and WebP, which it always accepts, and
+	// which video codecs Remux converts to H.264. The server asks the plugin of images for input_formats and the plugin of
+	// videos for input_video_codecs, and ignores the other field of each answer. It reads FORMAT_AVIF, FORMAT_HEIC, and
+	// FORMAT_APNG, and VIDEO_CODEC_HEVC, and ignores the other values. It calls Describe at start, every 5 minutes, and
+	// before it processes such a file without a declaration, never in the request of an upload. It accepts an upload in a
+	// declared format or codec once it has read the file's dimensions, frames, and duration from its headers and checked
+	// them against the limits; it never decodes such a file itself. Until a declaration arrives, while the plugin does not
 	// answer, and when it answers unimplemented, as a plugin that implements only Process or Remux does, the server accepts
-	// JPEG, PNG, GIF, and WebP only, and reads an APNG as a still PNG. It lasts plugin_media_image_timeout at most.
+	// JPEG, PNG, GIF, and WebP only, reads an APNG as a still PNG, and refuses HEVC. It lasts plugin_media_image_timeout
+	// or plugin_media_video_timeout at most, as the plugin asked is.
 	Describe(context.Context, *connect.Request[v1.DescribeRequest]) (*connect.Response[v1.DescribeResponse], error)
 }
 
@@ -151,21 +157,27 @@ type MediaServiceHandler interface {
 	// The server reads 2 × limits.max_bytes in all at most.
 	Process(context.Context, *connect.BidiStream[v1.ProcessRequest, v1.ProcessResponse]) error
 	// Remux writes the streams of a video or audio file again, in the same container, without metadata: tags, titles,
-	// dates, locations, embedded pictures, and tracks other than the video and audio. It never transcodes. The same input
-	// gives the same output. It lasts plugin_media_video_timeout or plugin_media_audio_timeout at most, as head.kind says.
+	// dates, locations, embedded pictures, and tracks other than the video and audio. It transcodes only a video whose
+	// codec the plugin declared in DescribeResponse.input_video_codecs: that video track becomes H.264, and the output
+	// still fits limits.max_bytes, a bitrate the plugin chooses for it. Every other stream is copied as it is. The same
+	// input gives the same output. It lasts plugin_media_video_timeout or plugin_media_audio_timeout at most, as head.kind
+	// says.
 	//
 	// The server sends RemuxRequest.head first, then the file in chunks, then closes its side. The plugin answers
 	// RemuxResponse.head; with OUTCOME_OK, it then sends the part OUTPUT_AV_BODY and its chunks, and the part
 	// OUTPUT_AV_COVER and its chunks when the file embeds a cover picture (ID3 APIC, MP4 covr). The server reads the body
 	// up to limits.max_bytes, and the cover up to its own limit of an image.
 	Remux(context.Context, *connect.BidiStream[v1.RemuxRequest, v1.RemuxResponse]) error
-	// Describe says which formats of images Process accepts beyond JPEG, PNG, GIF, and WebP, which it always accepts. The
-	// server reads FORMAT_AVIF, FORMAT_HEIC, and FORMAT_APNG and ignores the other values. It calls Describe at start, every
-	// 5 minutes, and before it processes such a file without a declaration, never in the request of an upload. It accepts
-	// an upload in a declared format once it has read the file's dimensions and frames from its headers and checked them
-	// against the limits; it never decodes such a file itself. Until a declaration arrives, while the plugin does not
+	// Describe says which formats of images Process accepts beyond JPEG, PNG, GIF, and WebP, which it always accepts, and
+	// which video codecs Remux converts to H.264. The server asks the plugin of images for input_formats and the plugin of
+	// videos for input_video_codecs, and ignores the other field of each answer. It reads FORMAT_AVIF, FORMAT_HEIC, and
+	// FORMAT_APNG, and VIDEO_CODEC_HEVC, and ignores the other values. It calls Describe at start, every 5 minutes, and
+	// before it processes such a file without a declaration, never in the request of an upload. It accepts an upload in a
+	// declared format or codec once it has read the file's dimensions, frames, and duration from its headers and checked
+	// them against the limits; it never decodes such a file itself. Until a declaration arrives, while the plugin does not
 	// answer, and when it answers unimplemented, as a plugin that implements only Process or Remux does, the server accepts
-	// JPEG, PNG, GIF, and WebP only, and reads an APNG as a still PNG. It lasts plugin_media_image_timeout at most.
+	// JPEG, PNG, GIF, and WebP only, reads an APNG as a still PNG, and refuses HEVC. It lasts plugin_media_image_timeout
+	// or plugin_media_video_timeout at most, as the plugin asked is.
 	Describe(context.Context, *connect.Request[v1.DescribeRequest]) (*connect.Response[v1.DescribeResponse], error)
 }
 

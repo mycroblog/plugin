@@ -38,6 +38,54 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Video codecs that only a plugin converts.
+type VideoCodec int32
+
+const (
+	VideoCodec_VIDEO_CODEC_UNSPECIFIED VideoCodec = 0
+	// HEVC (H.265), in an hvc1, hev1, dvh1, or dvhe sample entry. Dolby Vision is HEVC with more layers.
+	VideoCodec_VIDEO_CODEC_HEVC VideoCodec = 1
+)
+
+// Enum value maps for VideoCodec.
+var (
+	VideoCodec_name = map[int32]string{
+		0: "VIDEO_CODEC_UNSPECIFIED",
+		1: "VIDEO_CODEC_HEVC",
+	}
+	VideoCodec_value = map[string]int32{
+		"VIDEO_CODEC_UNSPECIFIED": 0,
+		"VIDEO_CODEC_HEVC":        1,
+	}
+)
+
+func (x VideoCodec) Enum() *VideoCodec {
+	p := new(VideoCodec)
+	*p = x
+	return p
+}
+
+func (x VideoCodec) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VideoCodec) Descriptor() protoreflect.EnumDescriptor {
+	return file_my_plugin_media_v1_media_proto_enumTypes[0].Descriptor()
+}
+
+func (VideoCodec) Type() protoreflect.EnumType {
+	return &file_my_plugin_media_v1_media_proto_enumTypes[0]
+}
+
+func (x VideoCodec) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VideoCodec.Descriptor instead.
+func (VideoCodec) EnumDescriptor() ([]byte, []int) {
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{0}
+}
+
 // What an image is for. The boxes of the head already follow from it.
 type Purpose int32
 
@@ -78,11 +126,11 @@ func (x Purpose) String() string {
 }
 
 func (Purpose) Descriptor() protoreflect.EnumDescriptor {
-	return file_my_plugin_media_v1_media_proto_enumTypes[0].Descriptor()
+	return file_my_plugin_media_v1_media_proto_enumTypes[1].Descriptor()
 }
 
 func (Purpose) Type() protoreflect.EnumType {
-	return &file_my_plugin_media_v1_media_proto_enumTypes[0]
+	return &file_my_plugin_media_v1_media_proto_enumTypes[1]
 }
 
 func (x Purpose) Number() protoreflect.EnumNumber {
@@ -91,7 +139,7 @@ func (x Purpose) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Purpose.Descriptor instead.
 func (Purpose) EnumDescriptor() ([]byte, []int) {
-	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{0}
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{1}
 }
 
 // What a video or audio file holds.
@@ -130,11 +178,11 @@ func (x AVKind) String() string {
 }
 
 func (AVKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_my_plugin_media_v1_media_proto_enumTypes[1].Descriptor()
+	return file_my_plugin_media_v1_media_proto_enumTypes[2].Descriptor()
 }
 
 func (AVKind) Type() protoreflect.EnumType {
-	return &file_my_plugin_media_v1_media_proto_enumTypes[1]
+	return &file_my_plugin_media_v1_media_proto_enumTypes[2]
 }
 
 func (x AVKind) Number() protoreflect.EnumNumber {
@@ -143,7 +191,7 @@ func (x AVKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AVKind.Descriptor instead.
 func (AVKind) EnumDescriptor() ([]byte, []int) {
-	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{1}
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{2}
 }
 
 // The outputs. Each one comes once at most.
@@ -203,11 +251,11 @@ func (x Output) String() string {
 }
 
 func (Output) Descriptor() protoreflect.EnumDescriptor {
-	return file_my_plugin_media_v1_media_proto_enumTypes[2].Descriptor()
+	return file_my_plugin_media_v1_media_proto_enumTypes[3].Descriptor()
 }
 
 func (Output) Type() protoreflect.EnumType {
-	return &file_my_plugin_media_v1_media_proto_enumTypes[2]
+	return &file_my_plugin_media_v1_media_proto_enumTypes[3]
 }
 
 func (x Output) Number() protoreflect.EnumNumber {
@@ -216,7 +264,7 @@ func (x Output) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Output.Descriptor instead.
 func (Output) EnumDescriptor() ([]byte, []int) {
-	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{2}
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{3}
 }
 
 type Format int32
@@ -282,11 +330,11 @@ func (x Format) String() string {
 }
 
 func (Format) Descriptor() protoreflect.EnumDescriptor {
-	return file_my_plugin_media_v1_media_proto_enumTypes[3].Descriptor()
+	return file_my_plugin_media_v1_media_proto_enumTypes[4].Descriptor()
 }
 
 func (Format) Type() protoreflect.EnumType {
-	return &file_my_plugin_media_v1_media_proto_enumTypes[3]
+	return &file_my_plugin_media_v1_media_proto_enumTypes[4]
 }
 
 func (x Format) Number() protoreflect.EnumNumber {
@@ -295,7 +343,7 @@ func (x Format) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Format.Descriptor instead.
 func (Format) EnumDescriptor() ([]byte, []int) {
-	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{3}
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{4}
 }
 
 // The result of a call. Connect errors say only that the call failed in transport, which the server retries like
@@ -311,8 +359,8 @@ const (
 	Outcome_OUTCOME_TEMPORARY Outcome = 2
 	// The file is in none of the accepted formats.
 	Outcome_OUTCOME_UNSUPPORTED_FORMAT Outcome = 3
-	// The container of a video or audio file is accepted, but a codec is not: H.264, VP8, VP9, and AV1 for video, and AAC,
-	// Opus, Vorbis, and MP3 for audio are.
+	// The container of a video or audio file is accepted, but a codec is not: H.264, VP8, VP9, and AV1 for video, the
+	// declared input_video_codecs, and AAC, Opus, Vorbis, and MP3 for audio are.
 	Outcome_OUTCOME_UNSUPPORTED_CODEC Outcome = 4
 	// The file is longer than limits.max_bytes.
 	Outcome_OUTCOME_TOO_LARGE Outcome = 5
@@ -361,11 +409,11 @@ func (x Outcome) String() string {
 }
 
 func (Outcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_my_plugin_media_v1_media_proto_enumTypes[4].Descriptor()
+	return file_my_plugin_media_v1_media_proto_enumTypes[5].Descriptor()
 }
 
 func (Outcome) Type() protoreflect.EnumType {
-	return &file_my_plugin_media_v1_media_proto_enumTypes[4]
+	return &file_my_plugin_media_v1_media_proto_enumTypes[5]
 }
 
 func (x Outcome) Number() protoreflect.EnumNumber {
@@ -374,7 +422,7 @@ func (x Outcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Outcome.Descriptor instead.
 func (Outcome) EnumDescriptor() ([]byte, []int) {
-	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{4}
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{5}
 }
 
 type DescribeRequest struct {
@@ -418,9 +466,12 @@ type DescribeResponse struct {
 	// The formats of images that Process decodes, beyond those it always accepts. An APNG is a PNG whose animation control
 	// chunk (acTL) comes before its image data; declaring FORMAT_APNG asks for its frames, which Process may then turn into
 	// the animated outputs.
-	InputFormats  []Format `protobuf:"varint,1,rep,packed,name=input_formats,json=inputFormats,proto3,enum=my.plugin.media.v1.Format" json:"input_formats,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	InputFormats []Format `protobuf:"varint,1,rep,packed,name=input_formats,json=inputFormats,proto3,enum=my.plugin.media.v1.Format" json:"input_formats,omitempty"`
+	// The video codecs that Remux converts to H.264, beyond H.264, VP8, VP9, and AV1, which it copies. A file of such a
+	// codec reaches Remux only from the plugin of videos that declared it, in an MP4 or a QuickTime movie.
+	InputVideoCodecs []VideoCodec `protobuf:"varint,2,rep,packed,name=input_video_codecs,json=inputVideoCodecs,proto3,enum=my.plugin.media.v1.VideoCodec" json:"input_video_codecs,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *DescribeResponse) Reset() {
@@ -456,6 +507,13 @@ func (*DescribeResponse) Descriptor() ([]byte, []int) {
 func (x *DescribeResponse) GetInputFormats() []Format {
 	if x != nil {
 		return x.InputFormats
+	}
+	return nil
+}
+
+func (x *DescribeResponse) GetInputVideoCodecs() []VideoCodec {
+	if x != nil {
+		return x.InputVideoCodecs
 	}
 	return nil
 }
@@ -1429,9 +1487,10 @@ var File_my_plugin_media_v1_media_proto protoreflect.FileDescriptor
 const file_my_plugin_media_v1_media_proto_rawDesc = "" +
 	"\n" +
 	"\x1emy/plugin/media/v1/media.proto\x12\x12my.plugin.media.v1\"\x11\n" +
-	"\x0fDescribeRequest\"S\n" +
+	"\x0fDescribeRequest\"\xa1\x01\n" +
 	"\x10DescribeResponse\x12?\n" +
-	"\rinput_formats\x18\x01 \x03(\x0e2\x1a.my.plugin.media.v1.FormatR\finputFormats\"j\n" +
+	"\rinput_formats\x18\x01 \x03(\x0e2\x1a.my.plugin.media.v1.FormatR\finputFormats\x12L\n" +
+	"\x12input_video_codecs\x18\x02 \x03(\x0e2\x1e.my.plugin.media.v1.VideoCodecR\x10inputVideoCodecs\"j\n" +
 	"\x0eProcessRequest\x125\n" +
 	"\x04head\x18\x01 \x01(\v2\x1f.my.plugin.media.v1.ProcessHeadH\x00R\x04head\x12\x16\n" +
 	"\x05chunk\x18\x02 \x01(\fH\x00R\x05chunkB\t\n" +
@@ -1495,7 +1554,11 @@ const file_my_plugin_media_v1_media_proto_rawDesc = "" +
 	"\x06format\x18\x02 \x01(\x0e2\x1a.my.plugin.media.v1.FormatR\x06format\x12\x14\n" +
 	"\x05width\x18\x03 \x01(\x05R\x05width\x12\x16\n" +
 	"\x06height\x18\x04 \x01(\x05R\x06height\x12\x12\n" +
-	"\x04size\x18\x05 \x01(\x03R\x04size*u\n" +
+	"\x04size\x18\x05 \x01(\x03R\x04size*?\n" +
+	"\n" +
+	"VideoCodec\x12\x1b\n" +
+	"\x17VIDEO_CODEC_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10VIDEO_CODEC_HEVC\x10\x01*u\n" +
 	"\aPurpose\x12\x17\n" +
 	"\x13PURPOSE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12PURPOSE_ATTACHMENT\x10\x01\x12\x12\n" +
@@ -1565,59 +1628,61 @@ func file_my_plugin_media_v1_media_proto_rawDescGZIP() []byte {
 	return file_my_plugin_media_v1_media_proto_rawDescData
 }
 
-var file_my_plugin_media_v1_media_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_my_plugin_media_v1_media_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
 var file_my_plugin_media_v1_media_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_my_plugin_media_v1_media_proto_goTypes = []any{
-	(Purpose)(0),             // 0: my.plugin.media.v1.Purpose
-	(AVKind)(0),              // 1: my.plugin.media.v1.AVKind
-	(Output)(0),              // 2: my.plugin.media.v1.Output
-	(Format)(0),              // 3: my.plugin.media.v1.Format
-	(Outcome)(0),             // 4: my.plugin.media.v1.Outcome
-	(*DescribeRequest)(nil),  // 5: my.plugin.media.v1.DescribeRequest
-	(*DescribeResponse)(nil), // 6: my.plugin.media.v1.DescribeResponse
-	(*ProcessRequest)(nil),   // 7: my.plugin.media.v1.ProcessRequest
-	(*ProcessHead)(nil),      // 8: my.plugin.media.v1.ProcessHead
-	(*Limits)(nil),           // 9: my.plugin.media.v1.Limits
-	(*Box)(nil),              // 10: my.plugin.media.v1.Box
-	(*ProcessResponse)(nil),  // 11: my.plugin.media.v1.ProcessResponse
-	(*ProcessResult)(nil),    // 12: my.plugin.media.v1.ProcessResult
-	(*RemuxRequest)(nil),     // 13: my.plugin.media.v1.RemuxRequest
-	(*RemuxHead)(nil),        // 14: my.plugin.media.v1.RemuxHead
-	(*AVLimits)(nil),         // 15: my.plugin.media.v1.AVLimits
-	(*RemuxResponse)(nil),    // 16: my.plugin.media.v1.RemuxResponse
-	(*RemuxResult)(nil),      // 17: my.plugin.media.v1.RemuxResult
-	(*Part)(nil),             // 18: my.plugin.media.v1.Part
+	(VideoCodec)(0),          // 0: my.plugin.media.v1.VideoCodec
+	(Purpose)(0),             // 1: my.plugin.media.v1.Purpose
+	(AVKind)(0),              // 2: my.plugin.media.v1.AVKind
+	(Output)(0),              // 3: my.plugin.media.v1.Output
+	(Format)(0),              // 4: my.plugin.media.v1.Format
+	(Outcome)(0),             // 5: my.plugin.media.v1.Outcome
+	(*DescribeRequest)(nil),  // 6: my.plugin.media.v1.DescribeRequest
+	(*DescribeResponse)(nil), // 7: my.plugin.media.v1.DescribeResponse
+	(*ProcessRequest)(nil),   // 8: my.plugin.media.v1.ProcessRequest
+	(*ProcessHead)(nil),      // 9: my.plugin.media.v1.ProcessHead
+	(*Limits)(nil),           // 10: my.plugin.media.v1.Limits
+	(*Box)(nil),              // 11: my.plugin.media.v1.Box
+	(*ProcessResponse)(nil),  // 12: my.plugin.media.v1.ProcessResponse
+	(*ProcessResult)(nil),    // 13: my.plugin.media.v1.ProcessResult
+	(*RemuxRequest)(nil),     // 14: my.plugin.media.v1.RemuxRequest
+	(*RemuxHead)(nil),        // 15: my.plugin.media.v1.RemuxHead
+	(*AVLimits)(nil),         // 16: my.plugin.media.v1.AVLimits
+	(*RemuxResponse)(nil),    // 17: my.plugin.media.v1.RemuxResponse
+	(*RemuxResult)(nil),      // 18: my.plugin.media.v1.RemuxResult
+	(*Part)(nil),             // 19: my.plugin.media.v1.Part
 }
 var file_my_plugin_media_v1_media_proto_depIdxs = []int32{
-	3,  // 0: my.plugin.media.v1.DescribeResponse.input_formats:type_name -> my.plugin.media.v1.Format
-	8,  // 1: my.plugin.media.v1.ProcessRequest.head:type_name -> my.plugin.media.v1.ProcessHead
-	9,  // 2: my.plugin.media.v1.ProcessHead.limits:type_name -> my.plugin.media.v1.Limits
-	0,  // 3: my.plugin.media.v1.ProcessHead.purpose:type_name -> my.plugin.media.v1.Purpose
-	10, // 4: my.plugin.media.v1.ProcessHead.small:type_name -> my.plugin.media.v1.Box
-	10, // 5: my.plugin.media.v1.ProcessHead.medium:type_name -> my.plugin.media.v1.Box
-	10, // 6: my.plugin.media.v1.ProcessHead.large:type_name -> my.plugin.media.v1.Box
-	12, // 7: my.plugin.media.v1.ProcessResponse.head:type_name -> my.plugin.media.v1.ProcessResult
-	18, // 8: my.plugin.media.v1.ProcessResponse.part:type_name -> my.plugin.media.v1.Part
-	4,  // 9: my.plugin.media.v1.ProcessResult.outcome:type_name -> my.plugin.media.v1.Outcome
-	14, // 10: my.plugin.media.v1.RemuxRequest.head:type_name -> my.plugin.media.v1.RemuxHead
-	15, // 11: my.plugin.media.v1.RemuxHead.limits:type_name -> my.plugin.media.v1.AVLimits
-	1,  // 12: my.plugin.media.v1.RemuxHead.kind:type_name -> my.plugin.media.v1.AVKind
-	17, // 13: my.plugin.media.v1.RemuxResponse.head:type_name -> my.plugin.media.v1.RemuxResult
-	18, // 14: my.plugin.media.v1.RemuxResponse.part:type_name -> my.plugin.media.v1.Part
-	4,  // 15: my.plugin.media.v1.RemuxResult.outcome:type_name -> my.plugin.media.v1.Outcome
-	2,  // 16: my.plugin.media.v1.Part.output:type_name -> my.plugin.media.v1.Output
-	3,  // 17: my.plugin.media.v1.Part.format:type_name -> my.plugin.media.v1.Format
-	7,  // 18: my.plugin.media.v1.MediaService.Process:input_type -> my.plugin.media.v1.ProcessRequest
-	13, // 19: my.plugin.media.v1.MediaService.Remux:input_type -> my.plugin.media.v1.RemuxRequest
-	5,  // 20: my.plugin.media.v1.MediaService.Describe:input_type -> my.plugin.media.v1.DescribeRequest
-	11, // 21: my.plugin.media.v1.MediaService.Process:output_type -> my.plugin.media.v1.ProcessResponse
-	16, // 22: my.plugin.media.v1.MediaService.Remux:output_type -> my.plugin.media.v1.RemuxResponse
-	6,  // 23: my.plugin.media.v1.MediaService.Describe:output_type -> my.plugin.media.v1.DescribeResponse
-	21, // [21:24] is the sub-list for method output_type
-	18, // [18:21] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	4,  // 0: my.plugin.media.v1.DescribeResponse.input_formats:type_name -> my.plugin.media.v1.Format
+	0,  // 1: my.plugin.media.v1.DescribeResponse.input_video_codecs:type_name -> my.plugin.media.v1.VideoCodec
+	9,  // 2: my.plugin.media.v1.ProcessRequest.head:type_name -> my.plugin.media.v1.ProcessHead
+	10, // 3: my.plugin.media.v1.ProcessHead.limits:type_name -> my.plugin.media.v1.Limits
+	1,  // 4: my.plugin.media.v1.ProcessHead.purpose:type_name -> my.plugin.media.v1.Purpose
+	11, // 5: my.plugin.media.v1.ProcessHead.small:type_name -> my.plugin.media.v1.Box
+	11, // 6: my.plugin.media.v1.ProcessHead.medium:type_name -> my.plugin.media.v1.Box
+	11, // 7: my.plugin.media.v1.ProcessHead.large:type_name -> my.plugin.media.v1.Box
+	13, // 8: my.plugin.media.v1.ProcessResponse.head:type_name -> my.plugin.media.v1.ProcessResult
+	19, // 9: my.plugin.media.v1.ProcessResponse.part:type_name -> my.plugin.media.v1.Part
+	5,  // 10: my.plugin.media.v1.ProcessResult.outcome:type_name -> my.plugin.media.v1.Outcome
+	15, // 11: my.plugin.media.v1.RemuxRequest.head:type_name -> my.plugin.media.v1.RemuxHead
+	16, // 12: my.plugin.media.v1.RemuxHead.limits:type_name -> my.plugin.media.v1.AVLimits
+	2,  // 13: my.plugin.media.v1.RemuxHead.kind:type_name -> my.plugin.media.v1.AVKind
+	18, // 14: my.plugin.media.v1.RemuxResponse.head:type_name -> my.plugin.media.v1.RemuxResult
+	19, // 15: my.plugin.media.v1.RemuxResponse.part:type_name -> my.plugin.media.v1.Part
+	5,  // 16: my.plugin.media.v1.RemuxResult.outcome:type_name -> my.plugin.media.v1.Outcome
+	3,  // 17: my.plugin.media.v1.Part.output:type_name -> my.plugin.media.v1.Output
+	4,  // 18: my.plugin.media.v1.Part.format:type_name -> my.plugin.media.v1.Format
+	8,  // 19: my.plugin.media.v1.MediaService.Process:input_type -> my.plugin.media.v1.ProcessRequest
+	14, // 20: my.plugin.media.v1.MediaService.Remux:input_type -> my.plugin.media.v1.RemuxRequest
+	6,  // 21: my.plugin.media.v1.MediaService.Describe:input_type -> my.plugin.media.v1.DescribeRequest
+	12, // 22: my.plugin.media.v1.MediaService.Process:output_type -> my.plugin.media.v1.ProcessResponse
+	17, // 23: my.plugin.media.v1.MediaService.Remux:output_type -> my.plugin.media.v1.RemuxResponse
+	7,  // 24: my.plugin.media.v1.MediaService.Describe:output_type -> my.plugin.media.v1.DescribeResponse
+	22, // [22:25] is the sub-list for method output_type
+	19, // [19:22] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_my_plugin_media_v1_media_proto_init() }
@@ -1648,7 +1713,7 @@ func file_my_plugin_media_v1_media_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_my_plugin_media_v1_media_proto_rawDesc), len(file_my_plugin_media_v1_media_proto_rawDesc)),
-			NumEnums:      5,
+			NumEnums:      6,
 			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
