@@ -1,5 +1,12 @@
 # Changelog of my-media-ffmpeg
 
+## 0.4.0 (2026-12-07)
+
+### Features
+
+- follow the plugin protocol of mycroblog/my v0.1.1 ([4e28435](https://github.com/mycroblog/plugin/commit/4e28435648ac8e15e66a7fd14ab92ec2eadbf9e0))
+- convert HEVC videos to H.264 ([70e381d](https://github.com/mycroblog/plugin/commit/70e381d98a58c54141d1ee3b16011d6b10de75bf))
+
 ## 0.3.1 (2026-12-05)
 
 ### Fixes
