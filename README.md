@@ -6,7 +6,7 @@ Official plugins of [mycroblog/my](https://github.com/mycroblog/my). See [Plugin
 |---|---|---|
 | [my-media-imagemagick](plugins/my-media-imagemagick) | `media_image` | `MediaService.Process` with ImageMagick |
 | [my-media-libvips](plugins/my-media-libvips) | `media_image` | `MediaService.Process` with libvips |
-| [my-media-ffmpeg](plugins/my-media-ffmpeg) | `media_video`, `media_audio` | `MediaService.Remux` with ffmpeg |
+| [my-media-ffmpeg](plugins/my-media-ffmpeg) | `media_video`, `media_audio` | `MediaService.Remux` with ffmpeg, converting HEVC videos to H.264 |
 | [my-billing-neon](plugins/my-billing-neon) | `billing` | `BillingService.Fetch` with the consumption of a Neon organization |
 | [my-billing-mux](plugins/my-billing-mux) | `billing` | `BillingService.Fetch` with the lines of several billing plugins together |
 

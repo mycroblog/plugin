@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/exec"
@@ -29,11 +30,19 @@ func main() {
 	r := &Remuxer{}
 	flag.StringVar(&r.FFmpeg, "ffmpeg", "ffmpeg", "the ffmpeg command")
 	flag.StringVar(&r.FFprobe, "ffprobe", "ffprobe", "the ffprobe command")
+	flag.BoolVar(&r.HEVC, "hevc", true, "convert HEVC videos to H.264, when FFmpeg can; the server then accepts them")
+	flag.StringVar(&r.Preset, "h264-preset", defaultPreset, "the libx264 preset of a conversion to H.264")
 	flag.Parse()
 
 	if err := r.check(); err != nil {
 		fmt.Fprintln(os.Stderr, "my-media-ffmpeg:", err)
 		os.Exit(2)
+	}
+	switch {
+	case r.convertsHEVC:
+		slog.Info("converting HEVC videos to H.264", slog.String("preset", r.Preset))
+	case r.HEVC:
+		slog.Warn("not converting HEVC videos: the server refuses them", slog.Any("reason", r.hevcErr))
 	}
 	opts.AV = r
 
@@ -51,7 +60,8 @@ func main() {
 
 var versionRE = regexp.MustCompile(`^ff(?:mpeg|probe) version n?(\d+)\.`)
 
-// check refuses to start with commands that would fail every call: FFmpeg 7 or later, with the encoders of covers.
+// check refuses to start with commands that would fail every call: FFmpeg 7 or later, with the encoders of covers. With
+// Remuxer.HEVC, it then grants the conversion of HEVC when FFmpeg can make it (checkHEVC), and keeps why not otherwise.
 func (r *Remuxer) check() error {
 	var errs []error
 	for flagName, cmd := range map[string]string{"-ffmpeg": r.FFmpeg, "-ffprobe": r.FFprobe} {
@@ -77,5 +87,15 @@ func (r *Remuxer) check() error {
 			}
 		}
 	}
-	return errors.Join(errs...)
+	if len(errs) > 0 {
+		return errors.Join(errs...)
+	}
+	if r.Preset == "" {
+		r.Preset = defaultPreset
+	}
+	if r.HEVC {
+		r.hevcErr = r.checkHEVC(context.Background())
+		r.convertsHEVC = r.hevcErr == nil
+	}
+	return nil
 }

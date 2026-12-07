@@ -12,12 +12,15 @@ parsers of its own written in pure Go. This plugin does the same job with FFmpeg
   instance.
 - **FFmpeg's demuxers and muxers.** The ones most players and video services use, for the files of phones, cameras,
   and editors alike.
+- **HEVC videos.** The server refuses HEVC (H.265), such as the "high efficiency" recordings of iPhones, unless its
+  plugin of videos converts it. This plugin does: it declares HEVC to the server and converts such a video to H.264.
 
 The server checks each upload with its built-in parsers before it calls the plugin, so the plugin receives the files
 the built-in processor accepts: see [Accepted files](#accepted-files).
 
 The plugin **remuxes**: it writes the same video and audio streams again, in the same container, without the metadata.
-It never transcodes, so the quality and the size stay as they were, and a call takes about as long as reading the file.
+It transcodes nothing else than an HEVC video track, so the quality and the size stay as they were, and a call takes
+about as long as reading the file. An HEVC video takes as long as encoding it: see [HEVC](#hevc).
 
 ## Quick start
 
@@ -88,6 +91,8 @@ Give the server the same address, with the host it reaches the plugin at, in `pl
 | `-behind-tls-proxy` | `false` | The `http://` address is reached only through a proxy that terminates TLS, such as the front end of Cloud Run, so `-token-file` may go with it. |
 | `-concurrency` | number of CPUs | Files processed at once. Further calls wait for a free slot. |
 | `-ffmpeg`, `-ffprobe` | `ffmpeg`, `ffprobe` | The FFmpeg commands, found in `PATH` unless a path is given. |
+| `-hevc` | `true` | Convert HEVC videos to H.264, when FFmpeg can (see [HEVC](#hevc)). With `false`, the server refuses them. |
+| `-h264-preset` | `veryfast` | The libx264 preset of the conversion: slower ones make smaller files of the same quality, and take longer. |
 | `-shutdown-timeout` | `30s` | On `SIGTERM` or `SIGINT`, how long calls in flight may finish. The calls still running then are cancelled, and their files removed, before the plugin exits. |
 
 The server runs at most two video calls and two audio calls at once. Raise `-concurrency` only when several servers
@@ -99,25 +104,44 @@ share the plugin.
 
 | File | Container | Codecs |
 |---|---|---|
-| Video | MP4 (QuickTime `.mov` included), WebM | Video: H.264, VP8, VP9, AV1. Sound: AAC, Opus, Vorbis, MP3. |
+| Video | MP4 (QuickTime `.mov` included), WebM | Video: H.264, VP8, VP9, AV1, and HEVC in MP4 (converted to H.264). Sound: AAC, Opus, Vorbis, MP3. |
 | Audio | MP3 | MP3 |
 | Audio | Ogg | Vorbis, Opus |
 | Audio | M4A (MP4 with sound only) | AAC |
 | Audio | WebM | Opus |
 
 The plugin reads the container from the file's content, never from its name. A file in another container is refused as
-an unsupported format; a file in an accepted container with a stream in another codec, such as HEVC or AC-3, is refused
-as an unsupported codec.
+an unsupported format; a file in an accepted container with a stream in another codec, such as AC-3 or ProRes, is
+refused as an unsupported codec.
 
 ### Output
 
 - **The body**: the file again, in the container it came in (MP4 stays MP4, WebM stays WebM), with its video and audio
-  streams as they were, bit for bit. An MP4 is written with its index at the front, so that browsers can start playing
+  streams as they were, bit for bit, but an HEVC video, converted to H.264. An MP4 is written with its index at the front, so that browsers can start playing
   it before it has downloaded.
 - **The cover**: when an audio file or an MP4 embeds a cover picture (ID3 `APIC`, MP4 `covr`), the plugin returns it as
   a separate output, re-encoded in its own format (JPEG or PNG) so that it carries no metadata either. The server then
   makes its variants as for any image.
 - The same file gives the same bytes, so a retried call does not change the output. Upgrading FFmpeg may change them.
+
+### HEVC
+
+The server accepts an HEVC video (`hvc1`, `hev1`, `dvh1`, or `dvhe` in an MP4 or a QuickTime movie) only when its
+plugin of videos declares that it converts HEVC, and requires H.264 back. This plugin declares it when `-hevc` is on and
+FFmpeg has the HEVC decoder, the `libx264` encoder, and the `zscale` and `tonemap` filters (libzimg), as the image and
+the Debian and Ubuntu packages do; otherwise it logs why at start and declares nothing.
+
+- The HEVC track becomes H.264 (High profile, 8-bit 4:2:0) with libx264 at a constant quality (CRF 23), under a
+  bitrate that keeps the whole file within the server's size limit; a file whose other streams leave too little room
+  is refused as too large. The sound and any other video track are copied.
+- An HDR video, HLG or PQ (an iPhone's HDR is Dolby Vision over HLG), is tone-mapped to SDR in BT.709, so that it does
+  not play washed out. A rotated video (a phone held upright) comes out with its frames turned.
+- The same file gives the same bytes, as for a remux: libx264 runs with a fixed number of threads (8) wherever the
+  plugin runs.
+- It costs CPU: on 4 cores with `veryfast`, roughly a sixth of the video's length for 1080p at 30 fps and two thirds
+  for 4K at 30 fps, more for 60 fps and for busy pictures. A call must end within the server's
+  `plugin_media_video_timeout` (4 minutes by default); raise it, choose a faster `-h264-preset`, or give the plugin more
+  cores for long 4K videos.
 
 ### Metadata
 
@@ -174,8 +198,9 @@ it runs. It runs the FFmpeg of the suite: 7.1 on trixie, 8.0 on resolute. Not on
 
 ## Running it without Docker
 
-You need FFmpeg 7 or later, with `ffmpeg` and `ffprobe`. The plugin only demuxes and muxes, so any build will do: it needs
-no encoders but those of the cover pictures (`mjpeg`, `png`).
+You need FFmpeg 7 or later, with `ffmpeg` and `ffprobe`. To remux, any build will do: it needs no encoders but those of
+the cover pictures (`mjpeg`, `png`). To convert HEVC, it also needs `libx264` and `libzimg` (`--enable-gpl
+--enable-libx264 --enable-libzimg`), as the builds of Debian, Ubuntu, and most distributions have.
 
 Build the plugin from a checkout of this repository, which it builds with (its `go.mod` replaces the shared module with
 the checkout's), and run it:
