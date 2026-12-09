@@ -1,0 +1,45 @@
+[Unit]
+Description=my-billing-cloudflare, a billing plugin of mycroblog/my for the usage costs of Cloudflare
+Documentation=https://github.com/mycroblog/plugin/tree/main/plugins/my-billing-cloudflare
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=my-billing-cloudflare
+Group=my-billing-cloudflare
+EnvironmentFile=/etc/default/my-billing-cloudflare
+ExecStart=/usr/bin/my-billing-cloudflare $ARGS
+Restart=on-failure
+# /run/my-billing-cloudflare holds the socket; the group may reach it.
+RuntimeDirectory=my-billing-cloudflare
+RuntimeDirectoryMode=0750
+
+# The plugin reads nothing on the host but its configuration, and calls Cloudflare's API over the network.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# A call the filter denies fails, rather than kills the plugin or a command it runs.
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
