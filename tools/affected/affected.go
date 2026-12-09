@@ -48,6 +48,10 @@ type Result struct {
 // every plugin's package shares), the Go version, and what the images may copy.
 var harness = []string{".github/workflows/", "tools/", "scripts/", "deb/", ".tool-versions", ".dockerignore"}
 
+// notHarness are the files under harness that nothing CI runs reads: the page of the apt repository, which only a
+// release uploads. A new plugin adds its row there, and should not test every other plugin for it.
+var notHarness = []string{"deb/site/"}
+
 // contractPin is the file that pins the version of the contract the plugins are tested against.
 const contractPin = "buf.gen.yaml"
 
@@ -139,9 +143,8 @@ func changedSince(ctx context.Context, root, base string) (string, []string, err
 }
 
 func isHarness(f string) bool {
-	return slices.ContainsFunc(harness, func(h string) bool {
-		return f == h || strings.HasSuffix(h, "/") && strings.HasPrefix(f, h)
-	})
+	under := func(h string) bool { return f == h || strings.HasSuffix(h, "/") && strings.HasPrefix(f, h) }
+	return slices.ContainsFunc(harness, under) && !slices.ContainsFunc(notHarness, under)
 }
 
 func everything(ctx context.Context, root string, plugins []string) (Result, error) {

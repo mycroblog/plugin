@@ -39,6 +39,7 @@ var fixture = map[string]string{
 	"plugins/p1/deb/nfpm.yaml":   "name: p1\n",
 	"deb/postinst":               "#!/bin/sh\n",
 	"deb/test.sh":                "#!/bin/sh\n",
+	"deb/site/index.html":        "<p>p1</p>\n",
 	"plugins/p2/go.mod":          pluginGoMod("p2"),
 	"plugins/p2/main.go":         "package main\n\nimport \"github.com/mycroblog/plugin/internal/c\"\n\nfunc main() { _ = c.C() }\n",
 }
@@ -135,6 +136,16 @@ func TestCompute(t *testing.T) {
 			name:   "the contract's version: the contract of every plugin",
 			change: map[string]string{"buf.gen.yaml": "version: v2\n"},
 			want:   Result{Packages: []string{}, Plugins: []string{}, Contract: []string{"p1", "p2"}},
+		},
+		{
+			name:   "the page of the apt repository: nothing",
+			change: map[string]string{"deb/site/index.html": "<p>p1, p2</p>\n"},
+			want:   Result{Packages: []string{}, Plugins: []string{}, Contract: []string{}},
+		},
+		{
+			name:   "a script of the Debian packages: everything",
+			change: map[string]string{"deb/test.sh": "#!/bin/sh\nexit 0\n"},
+			want:   Result{All: true, Packages: []string{pkgA, pkgB, pkgC}, Plugins: []string{"p1", "p2"}, Contract: []string{"p1", "p2"}},
 		},
 		{
 			name:   "the harness: everything",
