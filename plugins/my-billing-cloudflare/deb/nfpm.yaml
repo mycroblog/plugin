@@ -1,0 +1,50 @@
+# The Debian package of my-billing-cloudflare: deb/build.sh builds it with nfpm, gives the variables, and puts the binary at
+# bin/my-billing-cloudflare beside the repository's files, which the other paths are relative to. The binary is that of the
+# plugin's image, so the package and the image run the same build.
+name: my-billing-cloudflare
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+release: ${DEB_RELEASE}
+section: net
+priority: optional
+maintainer: ${DEB_MAINTAINER}
+vendor: mycroblog
+homepage: https://github.com/mycroblog/plugin/tree/main/plugins/my-billing-cloudflare
+license: MIT
+description: |-
+  Billing plugin of mycroblog/my for the usage costs of Cloudflare
+  Imports the billable usage of a pay-as-you-go Cloudflare account into the
+  costs of a mycroblog/my instance, summed by product into UTC months.
+depends:
+  - ca-certificates
+  - systemd-standalone-sysusers | systemd-sysusers
+# The keys of the repository, so that apt keeps them up to date.
+recommends:
+  - mycroblog-archive-keyring
+contents:
+  - src: bin/my-billing-cloudflare
+    dst: /usr/bin/my-billing-cloudflare
+    file_info:
+      mode: 0755
+  - src: plugins/my-billing-cloudflare/deb/my-billing-cloudflare.service
+    dst: /usr/lib/systemd/system/my-billing-cloudflare.service
+  - src: plugins/my-billing-cloudflare/deb/my-billing-cloudflare.sysusers
+    dst: /usr/lib/sysusers.d/my-billing-cloudflare.conf
+  # It may hold secrets: root reads it, as systemd does, and the plugin gets its variables.
+  - src: plugins/my-billing-cloudflare/deb/my-billing-cloudflare.default
+    dst: /etc/default/my-billing-cloudflare
+    type: config|noreplace
+    file_info:
+      mode: 0600
+  - src: plugins/my-billing-cloudflare/README.md
+    dst: /usr/share/doc/my-billing-cloudflare/README.md
+  - src: plugins/my-billing-cloudflare/CHANGELOG.md
+    dst: /usr/share/doc/my-billing-cloudflare/CHANGELOG.md
+  - src: LICENSE
+    dst: /usr/share/doc/my-billing-cloudflare/copyright
+scripts:
+  postinstall: deb/postinst
+  preremove: deb/prerm
+  postremove: deb/postrm

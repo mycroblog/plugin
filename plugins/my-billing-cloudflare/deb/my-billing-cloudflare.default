@@ -1,0 +1,14 @@
+# The configuration of my-billing-cloudflare, which systemd reads for my-billing-cloudflare.service.
+# After a change: systemctl restart my-billing-cloudflare
+
+# The flags (my-billing-cloudflare -h). The socket is the group's: to let mycroblog/my connect
+# to it, add the user it runs as to the group my-billing-cloudflare, and give it the address
+# unix:///run/my-billing-cloudflare/plugin.sock. The conditions go here too, such as
+# -products R2,Workers or -zones example.com, and -provider or -service-suffix for a second account.
+ARGS="-address unix:///run/my-billing-cloudflare/plugin.sock -socket-mode 0660"
+
+# The account ID, and an API token of it with Billing Read alone. Without them the plugin starts, and every fetch
+# answers OUTCOME_PERMISSION. The plugin never reads CLOUDFLARE_API_TOKEN or the other CLOUDFLARE_* variables of
+# Cloudflare's tools.
+CLOUDFLARE_BILLING_ACCOUNT_ID=
+CLOUDFLARE_BILLING_API_TOKEN=
