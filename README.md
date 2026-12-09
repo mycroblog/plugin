@@ -10,6 +10,7 @@ Official plugins of [mycroblog/my](https://github.com/mycroblog/my). See [Plugin
 | [my-billing-neon](plugins/my-billing-neon) | `billing` | `BillingService.Fetch` with the consumption of a Neon organization |
 | [my-billing-gcp](plugins/my-billing-gcp) | `billing` | `BillingService.Fetch` with the costs of a Google Cloud billing account, from its export to BigQuery or its budgets |
 | [my-billing-cloudflare](plugins/my-billing-cloudflare) | `billing` | `BillingService.Fetch` with the billable usage of a pay-as-you-go Cloudflare account |
+| [my-billing-aws](plugins/my-billing-aws) | `billing` | `BillingService.Fetch` with the costs of an AWS account, from Cost Explorer |
 | [my-billing-mux](plugins/my-billing-mux) | `billing` | `BillingService.Fetch` with the lines of several billing plugins together |
 
 Each plugin is a container image, `ghcr.io/mycroblog/<plugin>`, and a Debian package for Debian 13 (trixie), Ubuntu

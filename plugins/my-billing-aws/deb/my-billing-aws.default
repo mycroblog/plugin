@@ -1,0 +1,14 @@
+# The configuration of my-billing-aws, which systemd reads for my-billing-aws.service.
+# After a change: systemctl restart my-billing-aws
+
+# The flags (my-billing-aws -h). The socket is the group's: to let mycroblog/my connect
+# to it, add the user it runs as to the group my-billing-aws, and give it the address
+# unix:///run/my-billing-aws/plugin.sock. The state file counts the requests to Cost
+# Explorer across restarts, against -max-requests-per-day and -max-requests-per-month.
+ARGS="-address unix:///run/my-billing-aws/plugin.sock -socket-mode 0660 -state-file /var/lib/my-billing-aws/state.json"
+
+# The credentials of the SDK's default chain: the access key of an IAM user that may call
+# ce:GetCostAndUsage (and sts:AssumeRole with -role-arn). Without credentials the plugin
+# starts, and every fetch answers OUTCOME_PERMISSION.
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
