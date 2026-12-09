@@ -1,0 +1,51 @@
+# The Debian package of my-billing-gcp: deb/build.sh builds it with nfpm, gives the variables, and puts the binary at
+# bin/my-billing-gcp beside the repository's files, which the other paths are relative to. The binary is that of the
+# plugin's image, so the package and the image run the same build.
+name: my-billing-gcp
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+release: ${DEB_RELEASE}
+section: net
+priority: optional
+maintainer: ${DEB_MAINTAINER}
+vendor: mycroblog
+homepage: https://github.com/mycroblog/plugin/tree/main/plugins/my-billing-gcp
+license: MIT
+description: |-
+  Billing plugin of mycroblog/my for the costs of Google Cloud
+  Imports the costs of a Google Cloud billing account into the costs of a
+  mycroblog/my instance, from the Cloud Billing export to BigQuery or from the
+  Pub/Sub notifications of its budgets.
+depends:
+  - ca-certificates
+  - systemd-standalone-sysusers | systemd-sysusers
+# The keys of the repository, so that apt keeps them up to date.
+recommends:
+  - mycroblog-archive-keyring
+contents:
+  - src: bin/my-billing-gcp
+    dst: /usr/bin/my-billing-gcp
+    file_info:
+      mode: 0755
+  - src: plugins/my-billing-gcp/deb/my-billing-gcp.service
+    dst: /usr/lib/systemd/system/my-billing-gcp.service
+  - src: plugins/my-billing-gcp/deb/my-billing-gcp.sysusers
+    dst: /usr/lib/sysusers.d/my-billing-gcp.conf
+  # It may hold secrets: root reads it, as systemd does, and the plugin gets its variables.
+  - src: plugins/my-billing-gcp/deb/my-billing-gcp.default
+    dst: /etc/default/my-billing-gcp
+    type: config|noreplace
+    file_info:
+      mode: 0600
+  - src: plugins/my-billing-gcp/README.md
+    dst: /usr/share/doc/my-billing-gcp/README.md
+  - src: plugins/my-billing-gcp/CHANGELOG.md
+    dst: /usr/share/doc/my-billing-gcp/CHANGELOG.md
+  - src: LICENSE
+    dst: /usr/share/doc/my-billing-gcp/copyright
+scripts:
+  postinstall: deb/postinst
+  preremove: deb/prerm
+  postremove: deb/postrm

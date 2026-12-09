@@ -1,0 +1,14 @@
+# The configuration of my-billing-gcp, which systemd reads for my-billing-gcp.service.
+# After a change: systemctl restart my-billing-gcp
+
+# The flags (my-billing-gcp -h). The socket is the group's: to let mycroblog/my connect
+# to it, add the user it runs as to the group my-billing-gcp, and give it the address
+# unix:///run/my-billing-gcp/plugin.sock. Add the export's table, such as
+#   -table my-project.billing_export.gcp_billing_export_v1_012345_6789AB_CDEF01
+# or -method budget -budget-subscription projects/my-project/subscriptions/my-billing-budget.
+# Without them the plugin starts, and every fetch answers OUTCOME_PERMISSION.
+ARGS="-address unix:///run/my-billing-gcp/plugin.sock -socket-mode 0660"
+
+# Application Default Credentials: a service account key or a credential configuration of
+# Workload Identity Federation, readable by the user my-billing-gcp and outside /home.
+GOOGLE_APPLICATION_CREDENTIALS=
