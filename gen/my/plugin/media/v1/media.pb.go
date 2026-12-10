@@ -7,13 +7,13 @@
 // source: my/plugin/media/v1/media.proto
 
 // Converting media files on another machine: re-encoding images into their variants and remuxing video and audio files,
-// both without metadata. The server keeps detecting formats and checking uploads itself, and sends only the files that
-// pass those checks.
+// both without metadata, and reading the placeholder of an image. The server keeps detecting formats and checking uploads
+// itself, and sends only the files that pass those checks.
 //
-// Both RPCs stream both ways, which needs HTTP/2: the server speaks the Connect protocol with binary protobuf or gRPC,
-// never JSON, over TLS with ALPN h2, or h2c on a Unix socket or plain TCP. The calls are half-duplex: the server sends a
-// head and the body in chunks, then closes its side; the plugin then answers with its head, and with a part and its
-// chunks for each output.
+// Process and Remux stream both ways, which needs HTTP/2: the server speaks the Connect protocol with binary protobuf or
+// gRPC, never JSON, over TLS with ALPN h2, or h2c on a Unix socket or plain TCP. The calls are half-duplex: the server
+// sends a head and the body in chunks, then closes its side; the plugin then answers with its head, and with a part and
+// its chunks for each output. Placeholder streams the same head and chunks, and the plugin answers with one message.
 //
 // A chunk holds 1 MiB at most, and a message 2 MiB. The server does not trust the output: it detects the format of each
 // one from its content, checks it with its own decoders and the same limits as an upload, and checks that it fits its
@@ -1026,6 +1026,162 @@ func (x *ProcessResult) GetBlurhash() string {
 	return ""
 }
 
+type PlaceholderRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Message:
+	//
+	//	*PlaceholderRequest_Head
+	//	*PlaceholderRequest_Chunk
+	Message       isPlaceholderRequest_Message `protobuf_oneof:"message"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlaceholderRequest) Reset() {
+	*x = PlaceholderRequest{}
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlaceholderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlaceholderRequest) ProtoMessage() {}
+
+func (x *PlaceholderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlaceholderRequest.ProtoReflect.Descriptor instead.
+func (*PlaceholderRequest) Descriptor() ([]byte, []int) {
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *PlaceholderRequest) GetMessage() isPlaceholderRequest_Message {
+	if x != nil {
+		return x.Message
+	}
+	return nil
+}
+
+func (x *PlaceholderRequest) GetHead() *ProcessHead {
+	if x != nil {
+		if x, ok := x.Message.(*PlaceholderRequest_Head); ok {
+			return x.Head
+		}
+	}
+	return nil
+}
+
+func (x *PlaceholderRequest) GetChunk() []byte {
+	if x != nil {
+		if x, ok := x.Message.(*PlaceholderRequest_Chunk); ok {
+			return x.Chunk
+		}
+	}
+	return nil
+}
+
+type isPlaceholderRequest_Message interface {
+	isPlaceholderRequest_Message()
+}
+
+type PlaceholderRequest_Head struct {
+	// The first message, and only the first. The medium and large boxes are those of Process, and the plugin may ignore
+	// them.
+	Head *ProcessHead `protobuf:"bytes,1,opt,name=head,proto3,oneof"`
+}
+
+type PlaceholderRequest_Chunk struct {
+	// A piece of the image, 1 MiB at most, in order after the head.
+	Chunk []byte `protobuf:"bytes,2,opt,name=chunk,proto3,oneof"`
+}
+
+func (*PlaceholderRequest_Head) isPlaceholderRequest_Message() {}
+
+func (*PlaceholderRequest_Chunk) isPlaceholderRequest_Message() {}
+
+type PlaceholderResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Anything but a value below, an empty message included, is a temporary failure.
+	Outcome Outcome `protobuf:"varint,1,opt,name=outcome,proto3,enum=my.plugin.media.v1.Outcome" json:"outcome,omitempty"`
+	// The dimensions of the image after its EXIF orientation.
+	Width  int32 `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"`
+	Height int32 `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
+	// The blurhash (https://blurha.sh) of the small still output that Process would make.
+	Blurhash      string `protobuf:"bytes,4,opt,name=blurhash,proto3" json:"blurhash,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlaceholderResponse) Reset() {
+	*x = PlaceholderResponse{}
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlaceholderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlaceholderResponse) ProtoMessage() {}
+
+func (x *PlaceholderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlaceholderResponse.ProtoReflect.Descriptor instead.
+func (*PlaceholderResponse) Descriptor() ([]byte, []int) {
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *PlaceholderResponse) GetOutcome() Outcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return Outcome_OUTCOME_UNSPECIFIED
+}
+
+func (x *PlaceholderResponse) GetWidth() int32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *PlaceholderResponse) GetHeight() int32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *PlaceholderResponse) GetBlurhash() string {
+	if x != nil {
+		return x.Blurhash
+	}
+	return ""
+}
+
 type RemuxRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Message:
@@ -1039,7 +1195,7 @@ type RemuxRequest struct {
 
 func (x *RemuxRequest) Reset() {
 	*x = RemuxRequest{}
-	mi := &file_my_plugin_media_v1_media_proto_msgTypes[8]
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1051,7 +1207,7 @@ func (x *RemuxRequest) String() string {
 func (*RemuxRequest) ProtoMessage() {}
 
 func (x *RemuxRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_my_plugin_media_v1_media_proto_msgTypes[8]
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1064,7 +1220,7 @@ func (x *RemuxRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemuxRequest.ProtoReflect.Descriptor instead.
 func (*RemuxRequest) Descriptor() ([]byte, []int) {
-	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{8}
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RemuxRequest) GetMessage() isRemuxRequest_Message {
@@ -1125,7 +1281,7 @@ type RemuxHead struct {
 
 func (x *RemuxHead) Reset() {
 	*x = RemuxHead{}
-	mi := &file_my_plugin_media_v1_media_proto_msgTypes[9]
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1137,7 +1293,7 @@ func (x *RemuxHead) String() string {
 func (*RemuxHead) ProtoMessage() {}
 
 func (x *RemuxHead) ProtoReflect() protoreflect.Message {
-	mi := &file_my_plugin_media_v1_media_proto_msgTypes[9]
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1150,7 +1306,7 @@ func (x *RemuxHead) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemuxHead.ProtoReflect.Descriptor instead.
 func (*RemuxHead) Descriptor() ([]byte, []int) {
-	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{9}
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RemuxHead) GetLimits() *AVLimits {
@@ -1192,7 +1348,7 @@ type AVLimits struct {
 
 func (x *AVLimits) Reset() {
 	*x = AVLimits{}
-	mi := &file_my_plugin_media_v1_media_proto_msgTypes[10]
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1204,7 +1360,7 @@ func (x *AVLimits) String() string {
 func (*AVLimits) ProtoMessage() {}
 
 func (x *AVLimits) ProtoReflect() protoreflect.Message {
-	mi := &file_my_plugin_media_v1_media_proto_msgTypes[10]
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1217,7 +1373,7 @@ func (x *AVLimits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AVLimits.ProtoReflect.Descriptor instead.
 func (*AVLimits) Descriptor() ([]byte, []int) {
-	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{10}
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *AVLimits) GetMaxBytes() int64 {
@@ -1269,7 +1425,7 @@ type RemuxResponse struct {
 
 func (x *RemuxResponse) Reset() {
 	*x = RemuxResponse{}
-	mi := &file_my_plugin_media_v1_media_proto_msgTypes[11]
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1281,7 +1437,7 @@ func (x *RemuxResponse) String() string {
 func (*RemuxResponse) ProtoMessage() {}
 
 func (x *RemuxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_my_plugin_media_v1_media_proto_msgTypes[11]
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1294,7 +1450,7 @@ func (x *RemuxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemuxResponse.ProtoReflect.Descriptor instead.
 func (*RemuxResponse) Descriptor() ([]byte, []int) {
-	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{11}
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RemuxResponse) GetMessage() isRemuxResponse_Message {
@@ -1367,7 +1523,7 @@ type RemuxResult struct {
 
 func (x *RemuxResult) Reset() {
 	*x = RemuxResult{}
-	mi := &file_my_plugin_media_v1_media_proto_msgTypes[12]
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1379,7 +1535,7 @@ func (x *RemuxResult) String() string {
 func (*RemuxResult) ProtoMessage() {}
 
 func (x *RemuxResult) ProtoReflect() protoreflect.Message {
-	mi := &file_my_plugin_media_v1_media_proto_msgTypes[12]
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1392,7 +1548,7 @@ func (x *RemuxResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemuxResult.ProtoReflect.Descriptor instead.
 func (*RemuxResult) Descriptor() ([]byte, []int) {
-	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{12}
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RemuxResult) GetOutcome() Outcome {
@@ -1419,7 +1575,7 @@ type Part struct {
 
 func (x *Part) Reset() {
 	*x = Part{}
-	mi := &file_my_plugin_media_v1_media_proto_msgTypes[13]
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1431,7 +1587,7 @@ func (x *Part) String() string {
 func (*Part) ProtoMessage() {}
 
 func (x *Part) ProtoReflect() protoreflect.Message {
-	mi := &file_my_plugin_media_v1_media_proto_msgTypes[13]
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1444,7 +1600,7 @@ func (x *Part) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Part.ProtoReflect.Descriptor instead.
 func (*Part) Descriptor() ([]byte, []int) {
-	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{13}
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Part) GetOutput() Output {
@@ -1523,6 +1679,15 @@ const file_my_plugin_media_v1_media_proto_rawDesc = "" +
 	"\x05chunk\x18\x03 \x01(\fH\x00R\x05chunkB\t\n" +
 	"\amessage\"\x90\x01\n" +
 	"\rProcessResult\x125\n" +
+	"\aoutcome\x18\x01 \x01(\x0e2\x1b.my.plugin.media.v1.OutcomeR\aoutcome\x12\x14\n" +
+	"\x05width\x18\x02 \x01(\x05R\x05width\x12\x16\n" +
+	"\x06height\x18\x03 \x01(\x05R\x06height\x12\x1a\n" +
+	"\bblurhash\x18\x04 \x01(\tR\bblurhash\"n\n" +
+	"\x12PlaceholderRequest\x125\n" +
+	"\x04head\x18\x01 \x01(\v2\x1f.my.plugin.media.v1.ProcessHeadH\x00R\x04head\x12\x16\n" +
+	"\x05chunk\x18\x02 \x01(\fH\x00R\x05chunkB\t\n" +
+	"\amessage\"\x96\x01\n" +
+	"\x13PlaceholderResponse\x125\n" +
 	"\aoutcome\x18\x01 \x01(\x0e2\x1b.my.plugin.media.v1.OutcomeR\aoutcome\x12\x14\n" +
 	"\x05width\x18\x02 \x01(\x05R\x05width\x12\x16\n" +
 	"\x06height\x18\x03 \x01(\x05R\x06height\x12\x1a\n" +
@@ -1608,9 +1773,10 @@ const file_my_plugin_media_v1_media_proto_rawDesc = "" +
 	"\x11OUTCOME_TOO_LARGE\x10\x05\x12\x16\n" +
 	"\x12OUTCOME_DIMENSIONS\x10\x06\x12\x13\n" +
 	"\x0fOUTCOME_CORRUPT\x10\a\x12\x14\n" +
-	"\x10OUTCOME_TOO_LONG\x10\b2\x8f\x02\n" +
+	"\x10OUTCOME_TOO_LONG\x10\b2\xf1\x02\n" +
 	"\fMediaService\x12V\n" +
-	"\aProcess\x12\".my.plugin.media.v1.ProcessRequest\x1a#.my.plugin.media.v1.ProcessResponse(\x010\x01\x12P\n" +
+	"\aProcess\x12\".my.plugin.media.v1.ProcessRequest\x1a#.my.plugin.media.v1.ProcessResponse(\x010\x01\x12`\n" +
+	"\vPlaceholder\x12&.my.plugin.media.v1.PlaceholderRequest\x1a'.my.plugin.media.v1.PlaceholderResponse(\x01\x12P\n" +
 	"\x05Remux\x12 .my.plugin.media.v1.RemuxRequest\x1a!.my.plugin.media.v1.RemuxResponse(\x010\x01\x12U\n" +
 	"\bDescribe\x12#.my.plugin.media.v1.DescribeRequest\x1a$.my.plugin.media.v1.DescribeResponseB\xcb\x01\n" +
 	"\x16com.my.plugin.media.v1B\n" +
@@ -1629,28 +1795,30 @@ func file_my_plugin_media_v1_media_proto_rawDescGZIP() []byte {
 }
 
 var file_my_plugin_media_v1_media_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_my_plugin_media_v1_media_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_my_plugin_media_v1_media_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_my_plugin_media_v1_media_proto_goTypes = []any{
-	(VideoCodec)(0),          // 0: my.plugin.media.v1.VideoCodec
-	(Purpose)(0),             // 1: my.plugin.media.v1.Purpose
-	(AVKind)(0),              // 2: my.plugin.media.v1.AVKind
-	(Output)(0),              // 3: my.plugin.media.v1.Output
-	(Format)(0),              // 4: my.plugin.media.v1.Format
-	(Outcome)(0),             // 5: my.plugin.media.v1.Outcome
-	(*DescribeRequest)(nil),  // 6: my.plugin.media.v1.DescribeRequest
-	(*DescribeResponse)(nil), // 7: my.plugin.media.v1.DescribeResponse
-	(*ProcessRequest)(nil),   // 8: my.plugin.media.v1.ProcessRequest
-	(*ProcessHead)(nil),      // 9: my.plugin.media.v1.ProcessHead
-	(*Limits)(nil),           // 10: my.plugin.media.v1.Limits
-	(*Box)(nil),              // 11: my.plugin.media.v1.Box
-	(*ProcessResponse)(nil),  // 12: my.plugin.media.v1.ProcessResponse
-	(*ProcessResult)(nil),    // 13: my.plugin.media.v1.ProcessResult
-	(*RemuxRequest)(nil),     // 14: my.plugin.media.v1.RemuxRequest
-	(*RemuxHead)(nil),        // 15: my.plugin.media.v1.RemuxHead
-	(*AVLimits)(nil),         // 16: my.plugin.media.v1.AVLimits
-	(*RemuxResponse)(nil),    // 17: my.plugin.media.v1.RemuxResponse
-	(*RemuxResult)(nil),      // 18: my.plugin.media.v1.RemuxResult
-	(*Part)(nil),             // 19: my.plugin.media.v1.Part
+	(VideoCodec)(0),             // 0: my.plugin.media.v1.VideoCodec
+	(Purpose)(0),                // 1: my.plugin.media.v1.Purpose
+	(AVKind)(0),                 // 2: my.plugin.media.v1.AVKind
+	(Output)(0),                 // 3: my.plugin.media.v1.Output
+	(Format)(0),                 // 4: my.plugin.media.v1.Format
+	(Outcome)(0),                // 5: my.plugin.media.v1.Outcome
+	(*DescribeRequest)(nil),     // 6: my.plugin.media.v1.DescribeRequest
+	(*DescribeResponse)(nil),    // 7: my.plugin.media.v1.DescribeResponse
+	(*ProcessRequest)(nil),      // 8: my.plugin.media.v1.ProcessRequest
+	(*ProcessHead)(nil),         // 9: my.plugin.media.v1.ProcessHead
+	(*Limits)(nil),              // 10: my.plugin.media.v1.Limits
+	(*Box)(nil),                 // 11: my.plugin.media.v1.Box
+	(*ProcessResponse)(nil),     // 12: my.plugin.media.v1.ProcessResponse
+	(*ProcessResult)(nil),       // 13: my.plugin.media.v1.ProcessResult
+	(*PlaceholderRequest)(nil),  // 14: my.plugin.media.v1.PlaceholderRequest
+	(*PlaceholderResponse)(nil), // 15: my.plugin.media.v1.PlaceholderResponse
+	(*RemuxRequest)(nil),        // 16: my.plugin.media.v1.RemuxRequest
+	(*RemuxHead)(nil),           // 17: my.plugin.media.v1.RemuxHead
+	(*AVLimits)(nil),            // 18: my.plugin.media.v1.AVLimits
+	(*RemuxResponse)(nil),       // 19: my.plugin.media.v1.RemuxResponse
+	(*RemuxResult)(nil),         // 20: my.plugin.media.v1.RemuxResult
+	(*Part)(nil),                // 21: my.plugin.media.v1.Part
 }
 var file_my_plugin_media_v1_media_proto_depIdxs = []int32{
 	4,  // 0: my.plugin.media.v1.DescribeResponse.input_formats:type_name -> my.plugin.media.v1.Format
@@ -1662,27 +1830,31 @@ var file_my_plugin_media_v1_media_proto_depIdxs = []int32{
 	11, // 6: my.plugin.media.v1.ProcessHead.medium:type_name -> my.plugin.media.v1.Box
 	11, // 7: my.plugin.media.v1.ProcessHead.large:type_name -> my.plugin.media.v1.Box
 	13, // 8: my.plugin.media.v1.ProcessResponse.head:type_name -> my.plugin.media.v1.ProcessResult
-	19, // 9: my.plugin.media.v1.ProcessResponse.part:type_name -> my.plugin.media.v1.Part
+	21, // 9: my.plugin.media.v1.ProcessResponse.part:type_name -> my.plugin.media.v1.Part
 	5,  // 10: my.plugin.media.v1.ProcessResult.outcome:type_name -> my.plugin.media.v1.Outcome
-	15, // 11: my.plugin.media.v1.RemuxRequest.head:type_name -> my.plugin.media.v1.RemuxHead
-	16, // 12: my.plugin.media.v1.RemuxHead.limits:type_name -> my.plugin.media.v1.AVLimits
-	2,  // 13: my.plugin.media.v1.RemuxHead.kind:type_name -> my.plugin.media.v1.AVKind
-	18, // 14: my.plugin.media.v1.RemuxResponse.head:type_name -> my.plugin.media.v1.RemuxResult
-	19, // 15: my.plugin.media.v1.RemuxResponse.part:type_name -> my.plugin.media.v1.Part
-	5,  // 16: my.plugin.media.v1.RemuxResult.outcome:type_name -> my.plugin.media.v1.Outcome
-	3,  // 17: my.plugin.media.v1.Part.output:type_name -> my.plugin.media.v1.Output
-	4,  // 18: my.plugin.media.v1.Part.format:type_name -> my.plugin.media.v1.Format
-	8,  // 19: my.plugin.media.v1.MediaService.Process:input_type -> my.plugin.media.v1.ProcessRequest
-	14, // 20: my.plugin.media.v1.MediaService.Remux:input_type -> my.plugin.media.v1.RemuxRequest
-	6,  // 21: my.plugin.media.v1.MediaService.Describe:input_type -> my.plugin.media.v1.DescribeRequest
-	12, // 22: my.plugin.media.v1.MediaService.Process:output_type -> my.plugin.media.v1.ProcessResponse
-	17, // 23: my.plugin.media.v1.MediaService.Remux:output_type -> my.plugin.media.v1.RemuxResponse
-	7,  // 24: my.plugin.media.v1.MediaService.Describe:output_type -> my.plugin.media.v1.DescribeResponse
-	22, // [22:25] is the sub-list for method output_type
-	19, // [19:22] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	9,  // 11: my.plugin.media.v1.PlaceholderRequest.head:type_name -> my.plugin.media.v1.ProcessHead
+	5,  // 12: my.plugin.media.v1.PlaceholderResponse.outcome:type_name -> my.plugin.media.v1.Outcome
+	17, // 13: my.plugin.media.v1.RemuxRequest.head:type_name -> my.plugin.media.v1.RemuxHead
+	18, // 14: my.plugin.media.v1.RemuxHead.limits:type_name -> my.plugin.media.v1.AVLimits
+	2,  // 15: my.plugin.media.v1.RemuxHead.kind:type_name -> my.plugin.media.v1.AVKind
+	20, // 16: my.plugin.media.v1.RemuxResponse.head:type_name -> my.plugin.media.v1.RemuxResult
+	21, // 17: my.plugin.media.v1.RemuxResponse.part:type_name -> my.plugin.media.v1.Part
+	5,  // 18: my.plugin.media.v1.RemuxResult.outcome:type_name -> my.plugin.media.v1.Outcome
+	3,  // 19: my.plugin.media.v1.Part.output:type_name -> my.plugin.media.v1.Output
+	4,  // 20: my.plugin.media.v1.Part.format:type_name -> my.plugin.media.v1.Format
+	8,  // 21: my.plugin.media.v1.MediaService.Process:input_type -> my.plugin.media.v1.ProcessRequest
+	14, // 22: my.plugin.media.v1.MediaService.Placeholder:input_type -> my.plugin.media.v1.PlaceholderRequest
+	16, // 23: my.plugin.media.v1.MediaService.Remux:input_type -> my.plugin.media.v1.RemuxRequest
+	6,  // 24: my.plugin.media.v1.MediaService.Describe:input_type -> my.plugin.media.v1.DescribeRequest
+	12, // 25: my.plugin.media.v1.MediaService.Process:output_type -> my.plugin.media.v1.ProcessResponse
+	15, // 26: my.plugin.media.v1.MediaService.Placeholder:output_type -> my.plugin.media.v1.PlaceholderResponse
+	19, // 27: my.plugin.media.v1.MediaService.Remux:output_type -> my.plugin.media.v1.RemuxResponse
+	7,  // 28: my.plugin.media.v1.MediaService.Describe:output_type -> my.plugin.media.v1.DescribeResponse
+	25, // [25:29] is the sub-list for method output_type
+	21, // [21:25] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_my_plugin_media_v1_media_proto_init() }
@@ -1700,10 +1872,14 @@ func file_my_plugin_media_v1_media_proto_init() {
 		(*ProcessResponse_Chunk)(nil),
 	}
 	file_my_plugin_media_v1_media_proto_msgTypes[8].OneofWrappers = []any{
+		(*PlaceholderRequest_Head)(nil),
+		(*PlaceholderRequest_Chunk)(nil),
+	}
+	file_my_plugin_media_v1_media_proto_msgTypes[10].OneofWrappers = []any{
 		(*RemuxRequest_Head)(nil),
 		(*RemuxRequest_Chunk)(nil),
 	}
-	file_my_plugin_media_v1_media_proto_msgTypes[11].OneofWrappers = []any{
+	file_my_plugin_media_v1_media_proto_msgTypes[13].OneofWrappers = []any{
 		(*RemuxResponse_Head)(nil),
 		(*RemuxResponse_Part)(nil),
 		(*RemuxResponse_Chunk)(nil),
@@ -1714,7 +1890,7 @@ func file_my_plugin_media_v1_media_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_my_plugin_media_v1_media_proto_rawDesc), len(file_my_plugin_media_v1_media_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   14,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

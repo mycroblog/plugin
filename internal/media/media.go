@@ -58,6 +58,16 @@ type ImageProcessor interface {
 	InputFormats() []mediav1.Format
 }
 
+// ImagePlaceholder is an ImageProcessor that also reads the placeholder of an image: Placeholder is served when Images
+// is one, and answers Unimplemented otherwise, after which the server makes the placeholder itself.
+type ImagePlaceholder interface {
+	ImageProcessor
+	// Placeholder returns the Outcome, Width, Height, and Blurhash that Process would for the image, and no outputs. It
+	// answers an outcome for an image it refuses, and an error for a failure of its own, which the service answers as
+	// OUTCOME_TEMPORARY. The medium and large boxes of the head may be ignored.
+	Placeholder(ctx context.Context, in Image) (ImageResult, error)
+}
+
 // AV is the input of AVRemuxer.Remux.
 type AV struct {
 	Head *mediav1.RemuxHead
@@ -98,7 +108,8 @@ type Output struct {
 
 // Options configure the service.
 type Options struct {
-	// Images serves Process, and AV serves Remux; a nil one answers Unimplemented. Describe answers what each that is set
+	// Images serves Process, and Placeholder if it is an ImagePlaceholder, and AV serves Remux; a nil one answers
+	// Unimplemented. Describe answers what each that is set
 	// declares, and Unimplemented when neither is.
 	Images ImageProcessor
 	AV     AVRemuxer
@@ -189,6 +200,63 @@ func (s *service) Process(ctx context.Context, stream *connect.BidiStream[mediav
 	)
 }
 
+// Placeholder reads the dimensions and the blurhash of an image, as Process would, through Images if it is an
+// ImagePlaceholder. It goes through call as Process does, with its slot, its limits, and its directory; the answer is
+// one message instead of a stream.
+func (s *service) Placeholder(ctx context.Context, stream *connect.ClientStream[mediav1.PlaceholderRequest]) (*connect.Response[mediav1.PlaceholderResponse], error) {
+	images, ok := s.o.Images.(ImagePlaceholder)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this plugin does not make placeholders"))
+	}
+	receive := func() (*mediav1.PlaceholderRequest, error) {
+		if !stream.Receive() {
+			if err := stream.Err(); err != nil {
+				return nil, err
+			}
+			return nil, io.EOF
+		}
+		return stream.Msg(), nil
+	}
+	first, err := receive()
+	if err != nil {
+		return nil, protocolError(err)
+	}
+	head := first.GetHead()
+	if head == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the first message is not a head"))
+	}
+	res := &mediav1.PlaceholderResponse{}
+	err = s.call(ctx, "placeholder", head.GetSize(), head.GetLimits().GetMaxBytes(),
+		func() ([]byte, error) {
+			req, err := receive()
+			if err != nil {
+				return nil, err
+			}
+			if req.GetHead() != nil {
+				return nil, errors.New("a second head")
+			}
+			return req.GetChunk(), nil
+		},
+		func(ctx context.Context, path, dir string) (mediav1.Outcome, []Output, func() error, error) {
+			r, err := images.Placeholder(ctx, Image{Head: head, Path: path, Dir: dir})
+			setResult := func() error {
+				res = &mediav1.PlaceholderResponse{Outcome: r.Outcome, Width: r.Width, Height: r.Height, Blurhash: r.Blurhash}
+				return nil
+			}
+			return r.Outcome, nil, setResult, err
+		},
+		func(outcome mediav1.Outcome) error {
+			res = &mediav1.PlaceholderResponse{Outcome: outcome}
+			return nil
+		},
+		nil, nil,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(res), nil
+}
+
 func (s *service) Remux(ctx context.Context, stream *connect.BidiStream[mediav1.RemuxRequest, mediav1.RemuxResponse]) error {
 	if s.o.AV == nil {
 		return connect.NewError(connect.CodeUnimplemented, errors.New("this plugin does not remux video or audio"))
@@ -232,7 +300,8 @@ func (s *service) Remux(ctx context.Context, stream *connect.BidiStream[mediav1.
 }
 
 // call runs one call after its head: it waits for a slot, writes the input to a file, runs the implementation, and
-// streams the outputs. The functions are the halves of the call that differ between Process and Remux.
+// streams the outputs. The functions are the halves of the call that differ between Process, Remux, and Placeholder,
+// which makes no outputs and so sends no part or chunk.
 func (s *service) call(
 	ctx context.Context,
 	rpc string,

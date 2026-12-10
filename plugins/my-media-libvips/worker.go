@@ -31,10 +31,12 @@ type job struct {
 	Dir    string         `json:"dir,omitempty"`
 	Format mediav1.Format `json:"format,omitempty"`
 	// Head is the ProcessHead of the call, in the binary form of protobuf.
-	Head        []byte `json:"head,omitempty"`
-	WebPQuality int    `json:"webp_quality,omitempty"`
-	JPEGQuality int    `json:"jpeg_quality,omitempty"`
-	Threads     int    `json:"threads,omitempty"`
+	Head []byte `json:"head,omitempty"`
+	// Placeholder stops at the dimensions and the blurhash, which come out as Process makes them, and encodes no output.
+	Placeholder bool `json:"placeholder,omitempty"`
+	WebPQuality int  `json:"webp_quality,omitempty"`
+	JPEGQuality int  `json:"jpeg_quality,omitempty"`
+	Threads     int  `json:"threads,omitempty"`
 }
 
 // answer is what a worker answers: the result of the image, or the failure of its own in Error.
@@ -270,6 +272,18 @@ func work(j job) (media.ImageResult, error) {
 		}
 	}
 	res.Width, res.Height = int32(base.width()), int32(base.height())
+
+	if j.Placeholder {
+		t := media.Plan(base.width(), base.height(), head.GetSmall(), head.GetFocusX(), head.GetFocusY())
+		im, err := p.target(base, t)
+		if err != nil {
+			return media.ImageResult{}, err
+		}
+		if res.Blurhash, err = blurhash(im); err != nil {
+			return media.ImageResult{}, err
+		}
+		return res, nil
+	}
 
 	stills := [3]mediav1.Output{mediav1.Output_OUTPUT_STILL_SMALL, mediav1.Output_OUTPUT_STILL_MEDIUM, mediav1.Output_OUTPUT_STILL_LARGE}
 	for i, box := range p.boxes() {

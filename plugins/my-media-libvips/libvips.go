@@ -45,6 +45,18 @@ var builtinFormats = map[mediav1.Format]bool{
 
 // Process implements media.ImageProcessor.
 func (c *Converter) Process(ctx context.Context, in media.Image) (media.ImageResult, error) {
+	return c.image(ctx, in, false)
+}
+
+// Placeholder implements media.ImagePlaceholder: the dimensions and the blurhash that Process answers, from the same
+// first frame and the same small output, which the worker does not encode, and without the medium, large, or animated
+// ones.
+func (c *Converter) Placeholder(ctx context.Context, in media.Image) (media.ImageResult, error) {
+	return c.image(ctx, in, true)
+}
+
+// image runs Process, or Placeholder, in a worker.
+func (c *Converter) image(ctx context.Context, in media.Image, placeholder bool) (media.ImageResult, error) {
 	format, err := media.SniffImageFile(in.Path)
 	if err != nil {
 		return media.ImageResult{}, err
@@ -57,7 +69,7 @@ func (c *Converter) Process(ctx context.Context, in media.Image) (media.ImageRes
 		return media.ImageResult{}, err
 	}
 	a, err := c.run(ctx, in.Dir, job{
-		Path: in.Path, Dir: in.Dir, Format: format, Head: head,
+		Path: in.Path, Dir: in.Dir, Format: format, Head: head, Placeholder: placeholder,
 		WebPQuality: c.WebPQuality, JPEGQuality: c.JPEGQuality, Threads: c.Threads,
 	})
 	if err != nil {
