@@ -5,13 +5,13 @@
 // Source: my/plugin/media/v1/media.proto
 
 // Converting media files on another machine: re-encoding images into their variants and remuxing video and audio files,
-// both without metadata. The server keeps detecting formats and checking uploads itself, and sends only the files that
-// pass those checks.
+// both without metadata, and reading the placeholder of an image. The server keeps detecting formats and checking uploads
+// itself, and sends only the files that pass those checks.
 //
-// Both RPCs stream both ways, which needs HTTP/2: the server speaks the Connect protocol with binary protobuf or gRPC,
-// never JSON, over TLS with ALPN h2, or h2c on a Unix socket or plain TCP. The calls are half-duplex: the server sends a
-// head and the body in chunks, then closes its side; the plugin then answers with its head, and with a part and its
-// chunks for each output.
+// Process and Remux stream both ways, which needs HTTP/2: the server speaks the Connect protocol with binary protobuf or
+// gRPC, never JSON, over TLS with ALPN h2, or h2c on a Unix socket or plain TCP. The calls are half-duplex: the server
+// sends a head and the body in chunks, then closes its side; the plugin then answers with its head, and with a part and
+// its chunks for each output. Placeholder streams the same head and chunks, and the plugin answers with one message.
 //
 // A chunk holds 1 MiB at most, and a message 2 MiB. The server does not trust the output: it detects the format of each
 // one from its content, checks it with its own decoders and the same limits as an upload, and checks that it fits its
@@ -51,6 +51,9 @@ const (
 const (
 	// MediaServiceProcessProcedure is the fully-qualified name of the MediaService's Process RPC.
 	MediaServiceProcessProcedure = "/my.plugin.media.v1.MediaService/Process"
+	// MediaServicePlaceholderProcedure is the fully-qualified name of the MediaService's Placeholder
+	// RPC.
+	MediaServicePlaceholderProcedure = "/my.plugin.media.v1.MediaService/Placeholder"
 	// MediaServiceRemuxProcedure is the fully-qualified name of the MediaService's Remux RPC.
 	MediaServiceRemuxProcedure = "/my.plugin.media.v1.MediaService/Remux"
 	// MediaServiceDescribeProcedure is the fully-qualified name of the MediaService's Describe RPC.
@@ -67,6 +70,17 @@ type MediaServiceClient interface {
 	// order: the three still outputs always, and the three animated ones only for an image of more than one frame.
 	// The server reads 2 × limits.max_bytes in all at most.
 	Process(context.Context) *connect.BidiStreamForClient[v1.ProcessRequest, v1.ProcessResponse]
+	// Placeholder reads what a client shows of an image before it loads it: its dimensions after its EXIF orientation and
+	// the blurhash of its small still output, as ProcessResult gives them, without making any output. The server calls it
+	// in a job, for a remote image that declares no blurhash, and never in a request. The plugin may decode no more than
+	// the first frame, and at a reduced scale, since only the small box matters. It lasts plugin_media_image_timeout at
+	// most.
+	//
+	// The server sends PlaceholderRequest.head first, then the image in chunks, then closes its side; the plugin answers
+	// once. The server checks the answer as it checks ProcessResult: dimensions that are not those of the image either way,
+	// or a blurhash that is not one, are OUTCOME_CORRUPT. Implementing it is optional: after unimplemented, the server makes
+	// the placeholder itself until the next Describe, and with Process for a format it does not decode.
+	Placeholder(context.Context) *connect.ClientStreamForClient[v1.PlaceholderRequest, v1.PlaceholderResponse]
 	// Remux writes the streams of a video or audio file again, in the same container, without metadata: tags, titles,
 	// dates, locations, embedded pictures, and tracks other than the video and audio. It transcodes only a video whose
 	// codec the plugin declared in DescribeResponse.input_video_codecs: that video track becomes H.264, and the output
@@ -109,6 +123,12 @@ func NewMediaServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(mediaServiceMethods.ByName("Process")),
 			connect.WithClientOptions(opts...),
 		),
+		placeholder: connect.NewClient[v1.PlaceholderRequest, v1.PlaceholderResponse](
+			httpClient,
+			baseURL+MediaServicePlaceholderProcedure,
+			connect.WithSchema(mediaServiceMethods.ByName("Placeholder")),
+			connect.WithClientOptions(opts...),
+		),
 		remux: connect.NewClient[v1.RemuxRequest, v1.RemuxResponse](
 			httpClient,
 			baseURL+MediaServiceRemuxProcedure,
@@ -126,14 +146,20 @@ func NewMediaServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // mediaServiceClient implements MediaServiceClient.
 type mediaServiceClient struct {
-	process  *connect.Client[v1.ProcessRequest, v1.ProcessResponse]
-	remux    *connect.Client[v1.RemuxRequest, v1.RemuxResponse]
-	describe *connect.Client[v1.DescribeRequest, v1.DescribeResponse]
+	process     *connect.Client[v1.ProcessRequest, v1.ProcessResponse]
+	placeholder *connect.Client[v1.PlaceholderRequest, v1.PlaceholderResponse]
+	remux       *connect.Client[v1.RemuxRequest, v1.RemuxResponse]
+	describe    *connect.Client[v1.DescribeRequest, v1.DescribeResponse]
 }
 
 // Process calls my.plugin.media.v1.MediaService.Process.
 func (c *mediaServiceClient) Process(ctx context.Context) *connect.BidiStreamForClient[v1.ProcessRequest, v1.ProcessResponse] {
 	return c.process.CallBidiStream(ctx)
+}
+
+// Placeholder calls my.plugin.media.v1.MediaService.Placeholder.
+func (c *mediaServiceClient) Placeholder(ctx context.Context) *connect.ClientStreamForClient[v1.PlaceholderRequest, v1.PlaceholderResponse] {
+	return c.placeholder.CallClientStream(ctx)
 }
 
 // Remux calls my.plugin.media.v1.MediaService.Remux.
@@ -156,6 +182,17 @@ type MediaServiceHandler interface {
 	// order: the three still outputs always, and the three animated ones only for an image of more than one frame.
 	// The server reads 2 × limits.max_bytes in all at most.
 	Process(context.Context, *connect.BidiStream[v1.ProcessRequest, v1.ProcessResponse]) error
+	// Placeholder reads what a client shows of an image before it loads it: its dimensions after its EXIF orientation and
+	// the blurhash of its small still output, as ProcessResult gives them, without making any output. The server calls it
+	// in a job, for a remote image that declares no blurhash, and never in a request. The plugin may decode no more than
+	// the first frame, and at a reduced scale, since only the small box matters. It lasts plugin_media_image_timeout at
+	// most.
+	//
+	// The server sends PlaceholderRequest.head first, then the image in chunks, then closes its side; the plugin answers
+	// once. The server checks the answer as it checks ProcessResult: dimensions that are not those of the image either way,
+	// or a blurhash that is not one, are OUTCOME_CORRUPT. Implementing it is optional: after unimplemented, the server makes
+	// the placeholder itself until the next Describe, and with Process for a format it does not decode.
+	Placeholder(context.Context, *connect.ClientStream[v1.PlaceholderRequest]) (*connect.Response[v1.PlaceholderResponse], error)
 	// Remux writes the streams of a video or audio file again, in the same container, without metadata: tags, titles,
 	// dates, locations, embedded pictures, and tracks other than the video and audio. It transcodes only a video whose
 	// codec the plugin declared in DescribeResponse.input_video_codecs: that video track becomes H.264, and the output
@@ -194,6 +231,12 @@ func NewMediaServiceHandler(svc MediaServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(mediaServiceMethods.ByName("Process")),
 		connect.WithHandlerOptions(opts...),
 	)
+	mediaServicePlaceholderHandler := connect.NewClientStreamHandler(
+		MediaServicePlaceholderProcedure,
+		svc.Placeholder,
+		connect.WithSchema(mediaServiceMethods.ByName("Placeholder")),
+		connect.WithHandlerOptions(opts...),
+	)
 	mediaServiceRemuxHandler := connect.NewBidiStreamHandler(
 		MediaServiceRemuxProcedure,
 		svc.Remux,
@@ -210,6 +253,8 @@ func NewMediaServiceHandler(svc MediaServiceHandler, opts ...connect.HandlerOpti
 		switch r.URL.Path {
 		case MediaServiceProcessProcedure:
 			mediaServiceProcessHandler.ServeHTTP(w, r)
+		case MediaServicePlaceholderProcedure:
+			mediaServicePlaceholderHandler.ServeHTTP(w, r)
 		case MediaServiceRemuxProcedure:
 			mediaServiceRemuxHandler.ServeHTTP(w, r)
 		case MediaServiceDescribeProcedure:
@@ -225,6 +270,10 @@ type UnimplementedMediaServiceHandler struct{}
 
 func (UnimplementedMediaServiceHandler) Process(context.Context, *connect.BidiStream[v1.ProcessRequest, v1.ProcessResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("my.plugin.media.v1.MediaService.Process is not implemented"))
+}
+
+func (UnimplementedMediaServiceHandler) Placeholder(context.Context, *connect.ClientStream[v1.PlaceholderRequest]) (*connect.Response[v1.PlaceholderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("my.plugin.media.v1.MediaService.Placeholder is not implemented"))
 }
 
 func (UnimplementedMediaServiceHandler) Remux(context.Context, *connect.BidiStream[v1.RemuxRequest, v1.RemuxResponse]) error {

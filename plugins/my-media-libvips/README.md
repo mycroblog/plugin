@@ -134,6 +134,8 @@ and 85 by default, as the built-in processor's; `-webp-quality` and `-jpeg-quali
   other purposes keep their aspect ratio.
 - The plugin also returns the image's dimensions and the [blurhash](https://blurha.sh) of the small output, which the
   clients show while the image loads.
+- For a remote image that declares no blurhash, the server asks for its placeholder alone (`Placeholder`): the plugin
+  answers the same dimensions and blurhash as above, from the same first frame and small output, and encodes no output.
 - The same image with the same request and the same flags gives the same bytes, so a retried call does not change the
   outputs.
 
@@ -187,11 +189,12 @@ sudo usermod -aG my-media-libvips <the user mycroblog/my runs as>
 The unit runs the plugin as the user `my-media-libvips`, on the socket `unix:///run/my-media-libvips/plugin.sock`, which
 the members of the group `my-media-libvips` may connect to. It does not start on install, and an upgrade restarts it if
 it runs. The package of each suite is built against that suite's libvips, and its integration tests pass there first.
-Not on noble, whose libvips 8.15 crashes on animated images.
+Not on noble, whose libvips 8.15.1 has a bug of arrayjoin, fixed in 8.15.2
+([libvips#3835](https://github.com/libvips/libvips/issues/3835)), that crashes on animated images.
 
 ## Running it without Docker
 
-You need libvips 8.15 or later, built with JPEG, PNG, GIF (cgif), WebP, and lcms support, and its headers and
+You need libvips 8.15.2 or later, built with JPEG, PNG, GIF (cgif), WebP, and lcms support, and its headers and
 `pkg-config` to build the plugin, which links it (cgo). On Debian and Ubuntu, `libvips-dev` has them all. The plugin
 checks libvips at start, and refuses to start without what it needs.
 

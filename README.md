@@ -4,8 +4,8 @@ Official plugins of [mycroblog/my](https://github.com/mycroblog/my). See [Plugin
 
 | Plugin | Kind | Implements |
 |---|---|---|
-| [my-media-imagemagick](plugins/my-media-imagemagick) | `media_image` | `MediaService.Process` with ImageMagick |
-| [my-media-libvips](plugins/my-media-libvips) | `media_image` | `MediaService.Process` with libvips |
+| [my-media-imagemagick](plugins/my-media-imagemagick) | `media_image` | `MediaService.Process` and `Placeholder` with ImageMagick |
+| [my-media-libvips](plugins/my-media-libvips) | `media_image` | `MediaService.Process` and `Placeholder` with libvips |
 | [my-media-ffmpeg](plugins/my-media-ffmpeg) | `media_video`, `media_audio` | `MediaService.Remux` with ffmpeg, converting HEVC videos to H.264 |
 | [my-billing-neon](plugins/my-billing-neon) | `billing` | `BillingService.Fetch` with the consumption of a Neon organization |
 | [my-billing-gcp](plugins/my-billing-gcp) | `billing` | `BillingService.Fetch` with the costs of a Google Cloud billing account, from its export to BigQuery or its budgets |
@@ -125,7 +125,7 @@ and over plain TCP where the kind allows it. It fails on a failing case plugin.y
 that passes or no longer runs.
 
 ```sh
-gh release download v0.1.1 -R mycroblog/my -p 'my_*_linux_amd64.tar.gz' -O - | tar -xz my  # or build it
+gh release download v0.3.0 -R mycroblog/my -p 'my_*_linux_amd64.tar.gz' -O - | tar -xz my  # or build it
 GOWORK=off go run -C tools ./cmd/contract -root .. -plugin my-media-imagemagick -image my-media-imagemagick -my ./my
 ```
 

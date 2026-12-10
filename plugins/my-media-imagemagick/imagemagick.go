@@ -75,13 +75,56 @@ func (c *Converter) Process(ctx context.Context, in media.Image) (media.ImageRes
 	return res, err
 }
 
-func (c *Converter) process(ctx context.Context, in media.Image) (media.ImageResult, error) {
-	format, err := media.SniffImageFile(in.Path)
+// Placeholder implements media.ImagePlaceholder: the dimensions and the blurhash that Process answers, from the same
+// first frame and the same small output, which it does not encode, and without the medium, large, or animated ones.
+func (c *Converter) Placeholder(ctx context.Context, in media.Image) (media.ImageResult, error) {
+	res, err := c.placeholder(ctx, in)
+	if r := (*errRefused)(nil); errors.As(err, &r) {
+		return media.ImageResult{Outcome: r.outcome}, nil
+	}
+	return res, err
+}
+
+func (c *Converter) placeholder(ctx context.Context, in media.Image) (media.ImageResult, error) {
+	b, err := c.base(ctx, in)
 	if err != nil {
 		return media.ImageResult{}, err
 	}
+	head := in.Head
+	t := media.Plan(b.width, b.height, head.GetSmall(), head.GetFocusX(), head.GetFocusY())
+	pixels := filepath.Join(in.Dir, "small.rgb")
+	args := append([]string{"png:" + b.path}, geometry(t)...)
+	args = append(args, "-alpha", "off", "-depth", "8", "rgb:"+pixels)
+	if _, err := c.run(ctx, b.env, args...); err != nil {
+		return media.ImageResult{}, err
+	}
+	hash, err := blurhash(pixels, t.Width, t.Height)
+	if err != nil {
+		return media.ImageResult{}, err
+	}
+	return media.ImageResult{Outcome: mediav1.Outcome_OUTCOME_OK, Width: int32(b.width), Height: int32(b.height), Blurhash: hash}, nil
+}
+
+// baseImage is the first frame of an image, upright, in sRGB, without metadata, in a PNG: the source of the still
+// outputs and of the blurhash.
+type baseImage struct {
+	path          string
+	width, height int
+	opaque        bool
+	// env bounds ImageMagick by the limits of the head; src and info are those of the image itself.
+	env  []string
+	src  []string
+	info imageInfo
+}
+
+// base checks the image against the limits of the head, and writes its first frame.
+func (c *Converter) base(ctx context.Context, in media.Image) (baseImage, error) {
+	format, err := media.SniffImageFile(in.Path)
+	if err != nil {
+		return baseImage{}, err
+	}
 	if !builtinFormats[format] && !slices.Contains(c.inputFormats, format) {
-		return media.ImageResult{}, refuse(mediav1.Outcome_OUTCOME_UNSUPPORTED_FORMAT, "not an accepted format")
+		return baseImage{}, refuse(mediav1.Outcome_OUTCOME_UNSUPPORTED_FORMAT, "not an accepted format")
 	}
 	limits := in.Head.GetLimits()
 	env := limitEnv(limits)
@@ -93,22 +136,22 @@ func (c *Converter) process(ctx context.Context, in media.Image) (media.ImageRes
 	if format == mediav1.Format_FORMAT_APNG {
 		a, err := apngInspect(in.Path)
 		if err != nil {
-			return media.ImageResult{}, err
+			return baseImage{}, err
 		}
 		info = a.info()
 		if err := info.check(limits); err != nil {
-			return media.ImageResult{}, err
+			return baseImage{}, err
 		}
 		if src, err = apngFrames(in.Path, in.Dir, a); err != nil {
-			return media.ImageResult{}, err
+			return baseImage{}, err
 		}
 	} else {
 		src = []string{coders[format] + ":" + in.Path}
 		if info, err = c.identify(ctx, env, src[0], format); err != nil {
-			return media.ImageResult{}, err
+			return baseImage{}, err
 		}
 		if err := info.check(limits); err != nil {
-			return media.ImageResult{}, err
+			return baseImage{}, err
 		}
 	}
 
@@ -124,17 +167,26 @@ func (c *Converter) process(ctx context.Context, in media.Image) (media.ImageRes
 	args = append(args, c.toSRGB(info)...)
 	args = append(args, "-strip", "-define", "png:exclude-chunks=date,time", "png:"+base)
 	if _, err := c.run(ctx, env, args...); err != nil {
-		return media.ImageResult{}, err
+		return baseImage{}, err
 	}
 	out, err := c.run(ctx, env, "identify", "-format", "%w %h %[opaque]", "png:"+base)
 	if err != nil {
-		return media.ImageResult{}, err
+		return baseImage{}, err
 	}
 	var w, h int
 	var opaque string
 	if _, err := fmt.Sscan(string(out), &w, &h, &opaque); err != nil {
-		return media.ImageResult{}, fmt.Errorf("identify the base image: %q: %w", out, err)
+		return baseImage{}, fmt.Errorf("identify the base image: %q: %w", out, err)
 	}
+	return baseImage{path: base, width: w, height: h, opaque: opaque == "True", env: env, src: src, info: info}, nil
+}
+
+func (c *Converter) process(ctx context.Context, in media.Image) (media.ImageResult, error) {
+	b, err := c.base(ctx, in)
+	if err != nil {
+		return media.ImageResult{}, err
+	}
+	base, w, h, env, src, info := b.path, b.width, b.height, b.env, b.src, b.info
 
 	head := in.Head
 	boxes := [3]*mediav1.Box{head.GetSmall(), head.GetMedium(), head.GetLarge()}
@@ -144,7 +196,7 @@ func (c *Converter) process(ctx context.Context, in media.Image) (media.ImageRes
 	for i, box := range boxes {
 		t := media.Plan(w, h, box, head.GetFocusX(), head.GetFocusY())
 		args := append([]string{"png:" + base}, geometry(t)...)
-		f, name := c.stillFormat(i, head.GetPurpose(), opaque == "True")
+		f, name := c.stillFormat(i, head.GetPurpose(), b.opaque)
 		path := filepath.Join(in.Dir, "still-"+strconv.Itoa(i)+"."+name)
 		// The blurhash comes from the pixels of the small output before they are encoded.
 		pixels := filepath.Join(in.Dir, "small.rgb")

@@ -129,6 +129,8 @@ The quality of the WebP and the JPEG outputs is 80 and 85 by default, as the bui
 - Avatars are cropped to a square around the focal point the person chose; the other purposes keep their aspect ratio.
 - The plugin also returns the image's dimensions and the [blurhash](https://blurha.sh) of the small output, which the
   clients show while the image loads.
+- For a remote image that declares no blurhash, the server asks for its placeholder alone (`Placeholder`): the plugin
+  answers the same dimensions and blurhash as above, from the same first frame and small output, and encodes no output.
 - The same image with the same request and the same flags gives the same bytes, so a retried call does not change the
   outputs.
 

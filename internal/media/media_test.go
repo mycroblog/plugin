@@ -319,3 +319,113 @@ func TestRemux(t *testing.T) {
 		t.Errorf("outputs = %q", bodies)
 	}
 }
+
+// placeholders is images that also reads placeholders: the input's length as its width, or outcome or err when set.
+type placeholders struct {
+	images
+	got []byte
+}
+
+func (p *placeholders) Placeholder(_ context.Context, in Image) (ImageResult, error) {
+	p.dir = in.Dir
+	if p.err != nil {
+		return ImageResult{}, p.err
+	}
+	if p.outcome != mediav1.Outcome_OUTCOME_UNSPECIFIED {
+		return ImageResult{Outcome: p.outcome}, nil
+	}
+	var err error
+	if p.got, err = os.ReadFile(in.Path); err != nil {
+		return ImageResult{}, err
+	}
+	return ImageResult{Outcome: mediav1.Outcome_OUTCOME_OK, Width: int32(len(p.got)), Height: 2, Blurhash: "LEHV6nWB2yk8"}, nil
+}
+
+func placeholder(c mediav1connect.MediaServiceClient, head *mediav1.ProcessHead, data []byte, chunk int) (*mediav1.PlaceholderResponse, error) {
+	stream := c.Placeholder(context.Background())
+	if err := stream.Send(&mediav1.PlaceholderRequest{Message: &mediav1.PlaceholderRequest_Head{Head: head}}); err != nil {
+		return nil, err
+	}
+	for len(data) > 0 {
+		n := min(chunk, len(data))
+		if err := stream.Send(&mediav1.PlaceholderRequest{Message: &mediav1.PlaceholderRequest_Chunk{Chunk: data[:n]}}); err != nil {
+			break // the plugin answered early; CloseAndReceive reports it
+		}
+		data = data[n:]
+	}
+	res, err := stream.CloseAndReceive()
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func TestPlaceholder(t *testing.T) {
+	p := &placeholders{}
+	data := bytes.Repeat([]byte("0123456789abcdef"), (ChunkSize*3/2)/16) // one and a half chunks
+	res, err := placeholder(newClient(t, Options{Images: p}), head(int64(len(data))), data, ChunkSize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.GetOutcome() != mediav1.Outcome_OUTCOME_OK || res.GetWidth() != int32(len(data)) || res.GetHeight() != 2 || res.GetBlurhash() != "LEHV6nWB2yk8" {
+		t.Errorf("answer = %v", res)
+	}
+	if !bytes.Equal(p.got, data) {
+		t.Errorf("the image the implementation read is %d bytes, not the %d sent", len(p.got), len(data))
+	}
+	if _, err := os.Stat(p.dir); !os.IsNotExist(err) {
+		t.Errorf("the directory of the call is left: %v", err)
+	}
+}
+
+func TestPlaceholderOutcomes(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		p    *placeholders
+		head *mediav1.ProcessHead
+		want mediav1.Outcome
+	}{
+		{"refused", &placeholders{images: images{outcome: mediav1.Outcome_OUTCOME_CORRUPT}}, head(4), mediav1.Outcome_OUTCOME_CORRUPT},
+		{"failed", &placeholders{images: images{err: errors.New("decoder crashed")}}, head(4), mediav1.Outcome_OUTCOME_TEMPORARY},
+		{"too large", &placeholders{}, &mediav1.ProcessHead{Size: 4, Limits: &mediav1.Limits{MaxBytes: 3}}, mediav1.Outcome_OUTCOME_TOO_LARGE},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			res, err := placeholder(newClient(t, Options{Images: tt.p}), tt.head, []byte("data"), ChunkSize)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.GetOutcome() != tt.want || res.GetWidth() != 0 || res.GetBlurhash() != "" {
+				t.Errorf("answer = %v, want %v alone", res, tt.want)
+			}
+		})
+	}
+}
+
+func TestPlaceholderInvalid(t *testing.T) {
+	c := newClient(t, Options{Images: &placeholders{}})
+	// Fewer bytes than the head says.
+	if _, err := placeholder(c, head(5), []byte("data"), ChunkSize); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a short image: %v, want InvalidArgument", err)
+	}
+	// A chunk first.
+	stream := c.Placeholder(context.Background())
+	_ = stream.Send(&mediav1.PlaceholderRequest{Message: &mediav1.PlaceholderRequest_Chunk{Chunk: []byte("data")}})
+	if _, err := stream.CloseAndReceive(); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("no head: %v, want InvalidArgument", err)
+	}
+	// Nothing at all.
+	stream = c.Placeholder(context.Background())
+	if _, err := stream.CloseAndReceive(); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("no message: %v, want InvalidArgument", err)
+	}
+}
+
+// Without an ImagePlaceholder, or without images, Placeholder answers Unimplemented, and the server makes it itself.
+func TestPlaceholderUnimplemented(t *testing.T) {
+	for _, o := range []Options{{Images: &images{}}, {AV: av{}}, {}} {
+		_, err := placeholder(newClient(t, o), head(4), []byte("data"), ChunkSize)
+		if connect.CodeOf(err) != connect.CodeUnimplemented {
+			t.Errorf("%+v: err = %v, want Unimplemented", o, err)
+		}
+	}
+}

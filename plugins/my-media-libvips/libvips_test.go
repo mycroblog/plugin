@@ -44,7 +44,8 @@ func converter(t *testing.T) *Converter {
 	}
 	c := &Converter{Worker: exe, WebPQuality: 80, JPEGQuality: 85, Threads: 2}
 	if _, err := c.check(context.Background()); err != nil {
-		t.Fatalf("check: %v", err)
+		// Such as a libvips older than minVersion, which the plugin refuses to start with.
+		skip(t, fmt.Sprintf("libvips is not usable: %v", err))
 	}
 	return c
 }
@@ -609,4 +610,24 @@ func skip(t *testing.T, why string) {
 		t.Fatal(why + ", and MY_PLUGIN_REQUIRE_TOOLS is set")
 	}
 	t.Skip(why)
+}
+
+func TestTooOld(t *testing.T) {
+	for _, tt := range []struct {
+		v   [3]int
+		old bool
+	}{
+		{[3]int{8, 14, 9}, true},
+		{[3]int{8, 15, 0}, true},
+		// arrayjoin forwards a pointer into a freed region (libvips#3835).
+		{[3]int{8, 15, 1}, true},
+		{[3]int{8, 15, 2}, false},
+		{[3]int{8, 16, 0}, false},
+		{[3]int{9, 0, 0}, false},
+		{[3]int{7, 99, 99}, true},
+	} {
+		if got := tooOld(tt.v[0], tt.v[1], tt.v[2]); got != tt.old {
+			t.Errorf("tooOld(%v) = %v, want %v", tt.v, got, tt.old)
+		}
+	}
 }
