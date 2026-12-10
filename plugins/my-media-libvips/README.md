@@ -187,11 +187,12 @@ sudo usermod -aG my-media-libvips <the user mycroblog/my runs as>
 The unit runs the plugin as the user `my-media-libvips`, on the socket `unix:///run/my-media-libvips/plugin.sock`, which
 the members of the group `my-media-libvips` may connect to. It does not start on install, and an upgrade restarts it if
 it runs. The package of each suite is built against that suite's libvips, and its integration tests pass there first.
-Not on noble, whose libvips 8.15 crashes on animated images.
+Not on noble, whose libvips 8.15.1 has a bug of arrayjoin, fixed in 8.15.2
+([libvips#3835](https://github.com/libvips/libvips/issues/3835)), that crashes on animated images.
 
 ## Running it without Docker
 
-You need libvips 8.15 or later, built with JPEG, PNG, GIF (cgif), WebP, and lcms support, and its headers and
+You need libvips 8.15.2 or later, built with JPEG, PNG, GIF (cgif), WebP, and lcms support, and its headers and
 `pkg-config` to build the plugin, which links it (cgo). On Debian and Ubuntu, `libvips-dev` has them all. The plugin
 checks libvips at start, and refuses to start without what it needs.
 

@@ -73,16 +73,30 @@ func runWorker(stdin io.Reader, stdout io.Writer) int {
 	return 0
 }
 
-// minVersion is the oldest libvips the plugin runs with: 8.15 brought the savers' keep, which writes no metadata.
-var minVersion = [2]int{8, 15}
+// minVersion is the oldest libvips the plugin runs with: 8.15 brought the savers' keep, which writes no metadata, and
+// 8.15.2 fixed arrayjoin, which before it could forward a pointer into a region it had just freed when its input only
+// forwarded pixels (libvips#3835): the frames of an animation that fit their box, crops of the frames in a temporary
+// file, are such an input, and joining them crashed the worker.
+var minVersion = [3]int{8, 15, 2}
+
+// tooOld reports whether a version of libvips is older than minVersion.
+func tooOld(major, minor, patch int) bool {
+	v := [3]int{major, minor, patch}
+	for i := range v {
+		if v[i] != minVersion[i] {
+			return v[i] < minVersion[i]
+		}
+	}
+	return false
+}
 
 // check reports the version of libvips, the operations it lacks, and which samples beyond the built-in formats it
 // decodes, written to dir.
 func check(dir string) answer {
 	major, minor, patch := vipsVersion()
 	a := answer{Version: fmt.Sprintf("%d.%d.%d", major, minor, patch)}
-	if major < minVersion[0] || major == minVersion[0] && minor < minVersion[1] {
-		a.Missing = append(a.Missing, fmt.Sprintf("libvips %d.%d or later", minVersion[0], minVersion[1]))
+	if tooOld(major, minor, patch) {
+		a.Missing = append(a.Missing, fmt.Sprintf("libvips %d.%d.%d or later", minVersion[0], minVersion[1], minVersion[2]))
 	}
 	for _, op := range []string{"jpegload", "pngload", "gifload", "webpload", "jpegsave", "pngsave", "gifsave", "webpsave"} {
 		if !vipsHasOperation(op) {

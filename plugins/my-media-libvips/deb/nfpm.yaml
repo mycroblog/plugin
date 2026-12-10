@@ -16,7 +16,8 @@ description: |-
   Media plugin of mycroblog/my for images, with libvips
   Processes the images of a mycroblog/my instance with libvips, which it links.
 depends:
-  # libvips 8.15 (noble) crashes on animated images.
+  # The plugin refuses libvips before 8.15.2, whose arrayjoin crashes on animated images (libvips#3835): noble has
+  # 8.15.1.
   - libvips42t64 (>= 8.16)
   - libheif-plugin-dav1d
   - libheif-plugin-libde265
