@@ -41,7 +41,7 @@ var kinds = map[string]bool{
 	"probe": true, "translator": false, "search": false, "billing": true, "mailer": false,
 	"media_image": true, "media_video": true, "media_audio": true, "key_manager": false,
 	"inbound.status": false, "inbound.follow": true, "signup.check": false, "media.check": true,
-	"local.status": false, "inbound.actor": true, "local.profile": true,
+	"local.status": false, "inbound.actor": true, "local.profile": true, "exchange_rate": true,
 }
 
 // Load reads and checks a plugin.yaml.

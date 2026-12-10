@@ -1,0 +1,51 @@
+# The Debian package of my-exchange-rate-frankfurter: deb/build.sh builds it with nfpm, gives the variables, and puts the binary at
+# bin/my-exchange-rate-frankfurter beside the repository's files, which the other paths are relative to. The binary is that of the
+# plugin's image, so the package and the image run the same build.
+name: my-exchange-rate-frankfurter
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+release: ${DEB_RELEASE}
+section: net
+priority: optional
+maintainer: ${DEB_MAINTAINER}
+vendor: mycroblog
+homepage: https://github.com/mycroblog/plugin/tree/main/plugins/my-exchange-rate-frankfurter
+license: MIT
+description: |-
+  Exchange rate plugin of mycroblog/my for the rates of Frankfurter
+  Supplies the exchange rates that convert the costs and the income of a
+  mycroblog/my instance to its base currency, from Frankfurter
+  (frankfurter.dev), which blends the reference rates of central banks.
+depends:
+  - ca-certificates
+  - systemd-standalone-sysusers | systemd-sysusers
+# The keys of the repository, so that apt keeps them up to date.
+recommends:
+  - mycroblog-archive-keyring
+contents:
+  - src: bin/my-exchange-rate-frankfurter
+    dst: /usr/bin/my-exchange-rate-frankfurter
+    file_info:
+      mode: 0755
+  - src: plugins/my-exchange-rate-frankfurter/deb/my-exchange-rate-frankfurter.service
+    dst: /usr/lib/systemd/system/my-exchange-rate-frankfurter.service
+  - src: plugins/my-exchange-rate-frankfurter/deb/my-exchange-rate-frankfurter.sysusers
+    dst: /usr/lib/sysusers.d/my-exchange-rate-frankfurter.conf
+  # It may hold secrets: root reads it, as systemd does, and the plugin gets its variables.
+  - src: plugins/my-exchange-rate-frankfurter/deb/my-exchange-rate-frankfurter.default
+    dst: /etc/default/my-exchange-rate-frankfurter
+    type: config|noreplace
+    file_info:
+      mode: 0600
+  - src: plugins/my-exchange-rate-frankfurter/README.md
+    dst: /usr/share/doc/my-exchange-rate-frankfurter/README.md
+  - src: plugins/my-exchange-rate-frankfurter/CHANGELOG.md
+    dst: /usr/share/doc/my-exchange-rate-frankfurter/CHANGELOG.md
+  - src: LICENSE
+    dst: /usr/share/doc/my-exchange-rate-frankfurter/copyright
+scripts:
+  postinstall: deb/postinst
+  preremove: deb/prerm
+  postremove: deb/postrm

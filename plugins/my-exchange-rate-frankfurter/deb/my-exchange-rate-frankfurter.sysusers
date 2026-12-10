@@ -1,0 +1,2 @@
+# The user the plugin runs as, and its group: the members of the group may connect to the plugin's socket.
+u my-exchange-rate-frankfurter - "my-exchange-rate-frankfurter, a plugin of mycroblog/my" - -

@@ -1,0 +1,45 @@
+[Unit]
+Description=my-exchange-rate-frankfurter, an exchange_rate plugin of mycroblog/my for the exchange rates of Frankfurter
+Documentation=https://github.com/mycroblog/plugin/tree/main/plugins/my-exchange-rate-frankfurter
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=my-exchange-rate-frankfurter
+Group=my-exchange-rate-frankfurter
+EnvironmentFile=/etc/default/my-exchange-rate-frankfurter
+ExecStart=/usr/bin/my-exchange-rate-frankfurter $ARGS
+Restart=on-failure
+# /run/my-exchange-rate-frankfurter holds the socket; the group may reach it.
+RuntimeDirectory=my-exchange-rate-frankfurter
+RuntimeDirectoryMode=0750
+
+# The plugin reads nothing on the host but its configuration, and calls Frankfurter's API over the network.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# A call the filter denies fails, rather than kills the plugin or a command it runs.
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
