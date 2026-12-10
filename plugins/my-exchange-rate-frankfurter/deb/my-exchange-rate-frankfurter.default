@@ -1,0 +1,8 @@
+# The configuration of my-exchange-rate-frankfurter, which systemd reads for my-exchange-rate-frankfurter.service.
+# After a change: systemctl restart my-exchange-rate-frankfurter
+
+# The flags (my-exchange-rate-frankfurter -h). The socket is the group's: to let mycroblog/my connect
+# to it, add the user it runs as to the group my-exchange-rate-frankfurter, and give it the address
+# unix:///run/my-exchange-rate-frankfurter/plugin.sock. Other flags go here too, such as
+# -providers ECB -provider-name "European Central Bank" to take the rates of one provider alone.
+ARGS="-address unix:///run/my-exchange-rate-frankfurter/plugin.sock -socket-mode 0660"

@@ -12,6 +12,8 @@ Official plugins of [mycroblog/my](https://github.com/mycroblog/my). See [Plugin
 | [my-billing-cloudflare](plugins/my-billing-cloudflare) | `billing` | `BillingService.Fetch` with the billable usage of a pay-as-you-go Cloudflare account |
 | [my-billing-aws](plugins/my-billing-aws) | `billing` | `BillingService.Fetch` with the costs of an AWS account, from Cost Explorer |
 | [my-billing-mux](plugins/my-billing-mux) | `billing` | `BillingService.Fetch` with the lines of several billing plugins together |
+| [my-exchange-rate-frankfurter](plugins/my-exchange-rate-frankfurter) | `exchange_rate` | `ExchangeRateService.GetRates` with the rates of Frankfurter, a blend of central banks' reference rates |
+| [my-exchange-rate-currencyfreaks](plugins/my-exchange-rate-currencyfreaks) | `exchange_rate` | `ExchangeRateService.GetRates` with the rates of CurrencyFreaks, of an API key or of its keyless Open Rates |
 
 Each plugin is a container image, `ghcr.io/mycroblog/<plugin>`, and a Debian package for Debian 13 (trixie), Ubuntu
 24.04 (noble), and Ubuntu 26.04 (resolute), from the apt repository at <https://plugins.mycroblog.dev>, which says how
@@ -29,7 +31,8 @@ plugin's README says how to run it and what it does. Every plugin also serves th
 ├── internal/
 │   ├── server/       # listener (unix://, http://, https://), HTTP/2, mutual TLS, bearer token, shutdown
 │   ├── probe/        # the probe kind
-│   └── media/        # the shared half of the media kinds
+│   ├── media/        # the shared half of the media kinds
+│   └── exchange_rate/  # the shared half of the exchange_rate kind
 ├── plugins/          # one Go module per plugin, each with its own dependencies, Dockerfile, plugin.yaml, and deb/
 ├── deb/              # the Debian packages and their apt repository: build, check, publish (see below)
 ├── scripts/          # lint, vet, tidy, generate

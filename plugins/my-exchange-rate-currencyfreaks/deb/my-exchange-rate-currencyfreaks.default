@@ -1,0 +1,11 @@
+# The configuration of my-exchange-rate-currencyfreaks, which systemd reads for my-exchange-rate-currencyfreaks.service.
+# After a change: systemctl restart my-exchange-rate-currencyfreaks
+
+# The flags (my-exchange-rate-currencyfreaks -h). The socket is the group's: to let mycroblog/my connect
+# to it, add the user it runs as to the group my-exchange-rate-currencyfreaks, and give it the address
+# unix:///run/my-exchange-rate-currencyfreaks/plugin.sock.
+ARGS="-address unix:///run/my-exchange-rate-currencyfreaks/plugin.sock -socket-mode 0660"
+
+# The API key of CurrencyFreaks, for the latest rates of its plan. Without it, the plugin takes the daily rates of
+# CurrencyFreaks' Open Rates, which need no key.
+CURRENCYFREAKS_API_KEY=

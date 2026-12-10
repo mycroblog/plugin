@@ -28,7 +28,7 @@ const Module = "github.com/mycroblog/plugin"
 // kinds are the protocol packages of gen/my/plugin/, one per kind (media.proto and the others of mycroblog/my).
 var kinds = map[string]bool{
 	"probe": true, "translator": true, "search": true, "billing": true, "mailer": true,
-	"media": true, "key_manager": true, "hook": true,
+	"media": true, "key_manager": true, "hook": true, "exchange_rate": true,
 }
 
 // sharedInternal are the internal/ packages that are not of one kind, and which internal/<kind> packages may import.
