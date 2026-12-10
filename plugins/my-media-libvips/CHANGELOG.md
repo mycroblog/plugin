@@ -1,5 +1,15 @@
 # Changelog of my-media-libvips
 
+## 0.5.0 (2026-12-10)
+
+### Features
+
+- follow the plugin protocol of mycroblog/my v0.3.0, with Placeholder ([4ee89bc](https://github.com/mycroblog/plugin/commit/4ee89bcf6f8e2934557e293ffee3493992e61e6f))
+
+### Fixes
+
+- refuse libvips before 8.15.2, whose arrayjoin crashed the worker ([a1dcace](https://github.com/mycroblog/plugin/commit/a1dcace0d93daa0d401611d9a120aaea14523ec0))
+
 ## 0.4.0 (2026-12-07)
 
 ### Features

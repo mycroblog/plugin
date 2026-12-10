@@ -1,5 +1,11 @@
 # Changelog of my-media-imagemagick
 
+## 0.5.0 (2026-12-10)
+
+### Features
+
+- follow the plugin protocol of mycroblog/my v0.3.0, with Placeholder ([4ee89bc](https://github.com/mycroblog/plugin/commit/4ee89bcf6f8e2934557e293ffee3493992e61e6f))
+
 ## 0.4.0 (2026-12-07)
 
 ### Features
