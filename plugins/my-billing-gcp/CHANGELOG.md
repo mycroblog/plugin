@@ -1,5 +1,12 @@
 # Changelog of my-billing-gcp
 
+## 0.1.1 (2026-12-17)
+
+### Other changes
+
+- **deps:** bump the go group across 3 directories with 8 updates ([825f506](https://github.com/mycroblog/plugin/commit/825f5061cdf407421d9daec796ccdd7fbfe39d6e))
+- raise Go to 1.27.5 ([4e943fb](https://github.com/mycroblog/plugin/commit/4e943fb18d5b10ad713264400e26e514fa9edf76))
+
 ## 0.1.0 (2026-12-09)
 
 First release.
