@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const goVersion = "1.27.4"
+const goVersion = "1.27.5"
 
 func v(s string) Version {
 	ver, err := ParseVersion(s)

@@ -8,7 +8,7 @@
 # test and runtime start from the same deps, so the tests run with the libraries production runs with. The plugin
 # links libvips (cgo), so it is built in test, against the headers of the same version. The libheif plugins decode
 # AVIF (dav1d) and HEIC (libde265); they are decoders only, as the plugin never writes either format.
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 
 FROM golang:${GO_VERSION}-trixie AS go
 

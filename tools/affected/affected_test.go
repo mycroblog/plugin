@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const goVersion = "1.27.4"
+const goVersion = "1.27.5"
 
 // fixture is a repository shaped like this one, committed once as the base of every change:
 //
