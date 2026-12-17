@@ -4,7 +4,7 @@
 #   deps     what the plugin runs with: the CA certificates of the API of frankfurter
 #   test     deps with Go, for the tests: docker run --rm $(docker build -q --target test ...)
 #   runtime  deps with the plugin (the default target)
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 
 FROM golang:${GO_VERSION}-trixie AS go
 

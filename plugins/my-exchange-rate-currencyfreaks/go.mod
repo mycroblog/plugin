@@ -1,6 +1,6 @@
 module github.com/mycroblog/plugin/plugins/my-exchange-rate-currencyfreaks
 
-go 1.27.4
+go 1.27.5
 
 require (
 	connectrpc.com/connect v1.21.1

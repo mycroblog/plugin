@@ -5,7 +5,7 @@
 #   docker build -f plugins/my-media-libvips/deb/Dockerfile --build-arg BASE=ubuntu:noble --output out .
 #
 # The stages are those of the plugin's Dockerfile, on the suite's image instead of its pinned trixie.
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 ARG BASE=debian:trixie
 
 FROM golang:${GO_VERSION}-trixie AS go
