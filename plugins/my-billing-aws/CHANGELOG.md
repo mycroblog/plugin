@@ -1,5 +1,11 @@
 # Changelog of my-billing-aws
 
+## 0.1.2 (2026-12-25)
+
+### Other changes
+
+- **deps:** bump the go group across 2 directories with 9 updates ([f380fb2](https://github.com/mycroblog/plugin/commit/f380fb2d87270705a1ea7b9593949e6d151fd6f1))
+
 ## 0.1.1 (2026-12-17)
 
 ### Other changes
