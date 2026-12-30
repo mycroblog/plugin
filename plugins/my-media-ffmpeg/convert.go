@@ -119,15 +119,29 @@ func (p probed) videoStream(n int) stream {
 // checkHEVC reports why FFmpeg cannot convert HEVC to H.264 as convertArgs does, or nil when it can: it needs the HEVC
 // decoder, the libx264 encoder, and the zscale and tonemap filters (libzimg) of HDR videos.
 func (r *Remuxer) checkHEVC(ctx context.Context) error {
+	return errors.Join(r.checkParts(ctx,
+		part{"-decoders", "decoder", "hevc", `(?m)^ V\S* hevc `},
+		part{"-encoders", "encoder", "libx264", `(?m)^ V\S* libx264 `},
+	), r.checkTonemap(ctx))
+}
+
+// checkTonemap reports why FFmpeg cannot run hdrFilter, or nil when it can.
+func (r *Remuxer) checkTonemap(ctx context.Context) error {
+	return r.checkParts(ctx,
+		part{"-filters", "filter", "zscale", `(?m)^ \S+ zscale `},
+		part{"-filters", "filter", "tonemap", `(?m)^ \S+ tonemap `},
+	)
+}
+
+// part is a part of FFmpeg that a build may lack: the option that lists its kind, and the pattern of its line there.
+type part struct {
+	list, kind, name, pattern string
+}
+
+// checkParts reports which of the parts FFmpeg lacks, or nil when it has them all.
+func (r *Remuxer) checkParts(ctx context.Context, parts ...part) error {
 	var errs []error
-	for _, c := range []struct {
-		list, kind, name, pattern string
-	}{
-		{"-decoders", "decoder", "hevc", `(?m)^ V\S* hevc `},
-		{"-encoders", "encoder", "libx264", `(?m)^ V\S* libx264 `},
-		{"-filters", "filter", "zscale", `(?m)^ \S+ zscale `},
-		{"-filters", "filter", "tonemap", `(?m)^ \S+ tonemap `},
-	} {
+	for _, c := range parts {
 		out, err := exec.CommandContext(ctx, r.FFmpeg, "-hide_banner", c.list).Output()
 		if err != nil {
 			return fmt.Errorf("%s %s: %w", r.FFmpeg, c.list, err)

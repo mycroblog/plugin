@@ -1,5 +1,5 @@
-// Command my-media-ffmpeg is a media plugin of mycroblog/my that implements MediaService.Remux (video and audio) with
-// FFmpeg.
+// Command my-media-ffmpeg is a media plugin of mycroblog/my that implements MediaService.Remux (video and audio) and
+// MediaService.Frame (video) with FFmpeg.
 package main
 
 import (
@@ -31,6 +31,7 @@ func main() {
 	flag.StringVar(&r.FFmpeg, "ffmpeg", "ffmpeg", "the ffmpeg command")
 	flag.StringVar(&r.FFprobe, "ffprobe", "ffprobe", "the ffprobe command")
 	flag.BoolVar(&r.HEVC, "hevc", true, "convert HEVC videos to H.264, when FFmpeg can; the server then accepts them")
+	flag.BoolVar(&r.Frames, "frames", true, "make frames of videos; the server then downloads each remote video without a poster to make one")
 	flag.StringVar(&r.Preset, "h264-preset", defaultPreset, "the libx264 preset of a conversion to H.264")
 	flag.Parse()
 
@@ -60,8 +61,8 @@ func main() {
 
 var versionRE = regexp.MustCompile(`^ff(?:mpeg|probe) version n?(\d+)\.`)
 
-// check refuses to start with commands that would fail every call: FFmpeg 7 or later, with the encoders of covers. With
-// Remuxer.HEVC, it then grants the conversion of HEVC when FFmpeg can make it (checkHEVC), and keeps why not otherwise.
+// check refuses to start with commands that would fail every call: FFmpeg 7 or later, with the encoders of covers and
+// frames. With Remuxer.HEVC, it then grants the conversion of HEVC when FFmpeg can make it (checkHEVC), and keeps why not otherwise.
 func (r *Remuxer) check() error {
 	var errs []error
 	for flagName, cmd := range map[string]string{"-ffmpeg": r.FFmpeg, "-ffprobe": r.FFprobe} {
@@ -83,7 +84,7 @@ func (r *Remuxer) check() error {
 		out, _ := exec.Command(r.FFmpeg, "-hide_banner", "-encoders").Output()
 		for _, enc := range []string{"mjpeg", "png"} {
 			if !regexp.MustCompile(`(?m)^ V\S* ` + enc + ` `).Match(out) {
-				errs = append(errs, fmt.Errorf("-ffmpeg: %s has no %s encoder, which cover pictures need", r.FFmpeg, enc))
+				errs = append(errs, fmt.Errorf("-ffmpeg: %s has no %s encoder, which cover pictures and frames need", r.FFmpeg, enc))
 			}
 		}
 	}
@@ -93,6 +94,7 @@ func (r *Remuxer) check() error {
 	if r.Preset == "" {
 		r.Preset = defaultPreset
 	}
+	r.tonemaps = r.checkTonemap(context.Background()) == nil
 	if r.HEVC {
 		r.hevcErr = r.checkHEVC(context.Background())
 		r.convertsHEVC = r.hevcErr == nil

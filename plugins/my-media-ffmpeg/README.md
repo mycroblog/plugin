@@ -14,6 +14,9 @@ parsers of its own written in pure Go. This plugin does the same job with FFmpeg
   and editors alike.
 - **HEVC videos.** The server refuses HEVC (H.265), such as the "high efficiency" recordings of iPhones, unless its
   plugin of videos converts it. This plugin does: it declares HEVC to the server and converts such a video to H.264.
+- **Posters of remote videos.** The server decodes no video, so a video from another server that comes without a poster
+  has none. This plugin takes a frame of it, from which the server makes one: see
+  [Frames of remote videos](#frames-of-remote-videos).
 
 The server checks each upload with its built-in parsers before it calls the plugin, so the plugin receives the files
 the built-in processor accepts: see [Accepted files](#accepted-files).
@@ -92,6 +95,7 @@ Give the server the same address, with the host it reaches the plugin at, in `pl
 | `-concurrency` | number of CPUs | Files processed at once. Further calls wait for a free slot. |
 | `-ffmpeg`, `-ffprobe` | `ffmpeg`, `ffprobe` | The FFmpeg commands, found in `PATH` unless a path is given. |
 | `-hevc` | `true` | Convert HEVC videos to H.264, when FFmpeg can (see [HEVC](#hevc)). With `false`, the server refuses them. |
+| `-frames` | `true` | Make the frames that become the posters of remote videos (see [Frames of remote videos](#frames-of-remote-videos)). With `false`, the server downloads no video for a poster, and these videos have none. |
 | `-h264-preset` | `veryfast` | The libx264 preset of the conversion: slower ones make smaller files of the same quality, and take longer. |
 | `-shutdown-timeout` | `30s` | On `SIGTERM` or `SIGINT`, how long calls in flight may finish. The calls still running then are cancelled, and their files removed, before the plugin exits. |
 
@@ -143,6 +147,22 @@ the Debian and Ubuntu packages do; otherwise it logs why at start and declares n
   `plugin_media_video_timeout` (4 minutes by default); raise it, choose a faster `-h264-preset`, or give the plugin more
   cores for long 4K videos.
 
+### Frames of remote videos
+
+A server of mycroblog/my v0.5.3 or later asks its plugin of videos (`media_video`) for a still of each video that it
+receives from another server without a poster. This plugin declares it (`frames`) and answers with a JPEG:
+
+- The video is an MP4 or a WebM, in any codec that FFmpeg decodes, not only those of an upload.
+- The frame is the most representative of those sampled in the first 3 seconds, so that a video that fades in from black
+  does not get a black poster. When nothing decodes there, it is the first frame that does.
+- It is turned as the video plays, with square pixels, and scaled down to the box the server asks for. An HDR video, HLG
+  or PQ, is tone-mapped to SDR when FFmpeg has the `zscale` and `tonemap` filters.
+- It carries none of the video's metadata, and the same file gives the same bytes.
+- A video of more pixels than the server's limit of an image is refused, to bound what decoding it costs.
+
+The server downloads each such video in full, up to 100 MiB, to send it here: expect the traffic of the videos that your
+server receives. `-frames=false` turns this off. The calls count in `-concurrency`, as the others do.
+
 ### Metadata
 
 The body keeps only the video and audio streams. Everything else is dropped:
@@ -164,7 +184,7 @@ but cannot tell that every trace of metadata is gone.
 ## When a file is refused
 
 The plugin answers each call with an outcome. The server rejects the upload, as its own processor would, for every
-outcome but a temporary failure, which it retries later.
+outcome but a temporary failure, which it retries later. A remote video whose frame is refused stays without a poster.
 
 | Outcome | When | The server |
 |---|---|---|
@@ -172,7 +192,7 @@ outcome but a temporary failure, which it retries later.
 | `OUTCOME_UNSUPPORTED_FORMAT` | The file is in none of the accepted containers. | Rejects the upload. |
 | `OUTCOME_UNSUPPORTED_CODEC` | A video or audio stream is in none of the accepted codecs. | Rejects the upload. |
 | `OUTCOME_TOO_LARGE` | The file is longer than the server's limit. | Rejects the upload. |
-| `OUTCOME_DIMENSIONS` | The video's pixels or frame rate exceed the server's limits. | Rejects the upload. |
+| `OUTCOME_DIMENSIONS` | The video's pixels or frame rate exceed the server's limits; for a frame, the pixels only. | Rejects the upload. |
 | `OUTCOME_TOO_LONG` | The video or audio lasts longer than the server's limit. | Rejects the upload. |
 | `OUTCOME_CORRUPT` | The file does not demux. | Rejects the upload. |
 | `OUTCOME_TEMPORARY` | FFmpeg failed, the disk is full, or the plugin is shutting down. | Retries later. |
@@ -199,7 +219,7 @@ it runs. It runs the FFmpeg of the suite: 7.1 on trixie, 8.0 on resolute. Not on
 ## Running it without Docker
 
 You need FFmpeg 7 or later, with `ffmpeg` and `ffprobe`. To remux, any build will do: it needs no encoders but those of
-the cover pictures (`mjpeg`, `png`). To convert HEVC, it also needs `libx264` and `libzimg` (`--enable-gpl
+the cover pictures and the frames (`mjpeg`, `png`). To convert HEVC, it also needs `libx264` and `libzimg` (`--enable-gpl
 --enable-libx264 --enable-libzimg`), as the builds of Debian, Ubuntu, and most distributions have.
 
 Build the plugin from a checkout of this repository, which it builds with (its `go.mod` replaces the shared module with

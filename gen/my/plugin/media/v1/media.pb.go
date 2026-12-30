@@ -14,6 +14,7 @@
 // gRPC, never JSON, over TLS with ALPN h2, or h2c on a Unix socket or plain TCP. The calls are half-duplex: the server
 // sends a head and the body in chunks, then closes its side; the plugin then answers with its head, and with a part and
 // its chunks for each output. Placeholder streams the same head and chunks, and the plugin answers with one message.
+// Frame streams as Remux does, with one output.
 //
 // A chunk holds 1 MiB at most, and a message 2 MiB. The server does not trust the output: it detects the format of each
 // one from its content, checks it with its own decoders and the same limits as an upload, and checks that it fits its
@@ -212,6 +213,8 @@ const (
 	Output_OUTPUT_AV_BODY Output = 7
 	// The cover picture embedded in the input of Remux, which the server checks as an image later.
 	Output_OUTPUT_AV_COVER Output = 8
+	// The still image that Frame makes of a video: a JPEG or a PNG.
+	Output_OUTPUT_FRAME Output = 9
 )
 
 // Enum value maps for Output.
@@ -226,6 +229,7 @@ var (
 		6: "OUTPUT_ANIMATED_LARGE",
 		7: "OUTPUT_AV_BODY",
 		8: "OUTPUT_AV_COVER",
+		9: "OUTPUT_FRAME",
 	}
 	Output_value = map[string]int32{
 		"OUTPUT_UNSPECIFIED":     0,
@@ -237,6 +241,7 @@ var (
 		"OUTPUT_ANIMATED_LARGE":  6,
 		"OUTPUT_AV_BODY":         7,
 		"OUTPUT_AV_COVER":        8,
+		"OUTPUT_FRAME":           9,
 	}
 )
 
@@ -470,8 +475,10 @@ type DescribeResponse struct {
 	// The video codecs that Remux converts to H.264, beyond H.264, VP8, VP9, and AV1, which it copies. A file of such a
 	// codec reaches Remux only from the plugin of videos that declared it, in an MP4 or a QuickTime movie.
 	InputVideoCodecs []VideoCodec `protobuf:"varint,2,rep,packed,name=input_video_codecs,json=inputVideoCodecs,proto3,enum=my.plugin.media.v1.VideoCodec" json:"input_video_codecs,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Whether Frame is implemented. The server reads it from the plugin of videos only.
+	Frames        bool `protobuf:"varint,3,opt,name=frames,proto3" json:"frames,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DescribeResponse) Reset() {
@@ -516,6 +523,13 @@ func (x *DescribeResponse) GetInputVideoCodecs() []VideoCodec {
 		return x.InputVideoCodecs
 	}
 	return nil
+}
+
+func (x *DescribeResponse) GetFrames() bool {
+	if x != nil {
+		return x.Frames
+	}
+	return false
 }
 
 type ProcessRequest struct {
@@ -1558,6 +1572,317 @@ func (x *RemuxResult) GetOutcome() Outcome {
 	return Outcome_OUTCOME_UNSPECIFIED
 }
 
+type FrameRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Message:
+	//
+	//	*FrameRequest_Head
+	//	*FrameRequest_Chunk
+	Message       isFrameRequest_Message `protobuf_oneof:"message"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FrameRequest) Reset() {
+	*x = FrameRequest{}
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FrameRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FrameRequest) ProtoMessage() {}
+
+func (x *FrameRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FrameRequest.ProtoReflect.Descriptor instead.
+func (*FrameRequest) Descriptor() ([]byte, []int) {
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *FrameRequest) GetMessage() isFrameRequest_Message {
+	if x != nil {
+		return x.Message
+	}
+	return nil
+}
+
+func (x *FrameRequest) GetHead() *FrameHead {
+	if x != nil {
+		if x, ok := x.Message.(*FrameRequest_Head); ok {
+			return x.Head
+		}
+	}
+	return nil
+}
+
+func (x *FrameRequest) GetChunk() []byte {
+	if x != nil {
+		if x, ok := x.Message.(*FrameRequest_Chunk); ok {
+			return x.Chunk
+		}
+	}
+	return nil
+}
+
+type isFrameRequest_Message interface {
+	isFrameRequest_Message()
+}
+
+type FrameRequest_Head struct {
+	// The first message, and only the first.
+	Head *FrameHead `protobuf:"bytes,1,opt,name=head,proto3,oneof"`
+}
+
+type FrameRequest_Chunk struct {
+	// A piece of the file, 1 MiB at most, in order after the head.
+	Chunk []byte `protobuf:"bytes,2,opt,name=chunk,proto3,oneof"`
+}
+
+func (*FrameRequest_Head) isFrameRequest_Message() {}
+
+func (*FrameRequest_Chunk) isFrameRequest_Message() {}
+
+type FrameHead struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The limits that the frame must pass, as an image.
+	Limits *Limits `protobuf:"bytes,1,opt,name=limits,proto3" json:"limits,omitempty"`
+	// The box of the frame, which it is scaled down to fit.
+	Box *Box `protobuf:"bytes,2,opt,name=box,proto3" json:"box,omitempty"`
+	// The length of the file, which the chunks add up to.
+	Size          int64 `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FrameHead) Reset() {
+	*x = FrameHead{}
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FrameHead) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FrameHead) ProtoMessage() {}
+
+func (x *FrameHead) ProtoReflect() protoreflect.Message {
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FrameHead.ProtoReflect.Descriptor instead.
+func (*FrameHead) Descriptor() ([]byte, []int) {
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *FrameHead) GetLimits() *Limits {
+	if x != nil {
+		return x.Limits
+	}
+	return nil
+}
+
+func (x *FrameHead) GetBox() *Box {
+	if x != nil {
+		return x.Box
+	}
+	return nil
+}
+
+func (x *FrameHead) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+type FrameResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Message:
+	//
+	//	*FrameResponse_Head
+	//	*FrameResponse_Part
+	//	*FrameResponse_Chunk
+	Message       isFrameResponse_Message `protobuf_oneof:"message"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FrameResponse) Reset() {
+	*x = FrameResponse{}
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FrameResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FrameResponse) ProtoMessage() {}
+
+func (x *FrameResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FrameResponse.ProtoReflect.Descriptor instead.
+func (*FrameResponse) Descriptor() ([]byte, []int) {
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *FrameResponse) GetMessage() isFrameResponse_Message {
+	if x != nil {
+		return x.Message
+	}
+	return nil
+}
+
+func (x *FrameResponse) GetHead() *FrameResult {
+	if x != nil {
+		if x, ok := x.Message.(*FrameResponse_Head); ok {
+			return x.Head
+		}
+	}
+	return nil
+}
+
+func (x *FrameResponse) GetPart() *Part {
+	if x != nil {
+		if x, ok := x.Message.(*FrameResponse_Part); ok {
+			return x.Part
+		}
+	}
+	return nil
+}
+
+func (x *FrameResponse) GetChunk() []byte {
+	if x != nil {
+		if x, ok := x.Message.(*FrameResponse_Chunk); ok {
+			return x.Chunk
+		}
+	}
+	return nil
+}
+
+type isFrameResponse_Message interface {
+	isFrameResponse_Message()
+}
+
+type FrameResponse_Head struct {
+	// The first message, and only the first.
+	Head *FrameResult `protobuf:"bytes,1,opt,name=head,proto3,oneof"`
+}
+
+type FrameResponse_Part struct {
+	// The start of the frame, which its chunks follow.
+	Part *Part `protobuf:"bytes,2,opt,name=part,proto3,oneof"`
+}
+
+type FrameResponse_Chunk struct {
+	// A piece of the frame, 1 MiB at most.
+	Chunk []byte `protobuf:"bytes,3,opt,name=chunk,proto3,oneof"`
+}
+
+func (*FrameResponse_Head) isFrameResponse_Message() {}
+
+func (*FrameResponse_Part) isFrameResponse_Message() {}
+
+func (*FrameResponse_Chunk) isFrameResponse_Message() {}
+
+type FrameResult struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Anything but a value below, an empty head included, is a temporary failure. With anything but OUTCOME_OK, the server
+	// reads no further.
+	Outcome Outcome `protobuf:"varint,1,opt,name=outcome,proto3,enum=my.plugin.media.v1.Outcome" json:"outcome,omitempty"`
+	// The dimensions of the video as it plays, after its rotation and before the frame is scaled.
+	Width         int32 `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"`
+	Height        int32 `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FrameResult) Reset() {
+	*x = FrameResult{}
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FrameResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FrameResult) ProtoMessage() {}
+
+func (x *FrameResult) ProtoReflect() protoreflect.Message {
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FrameResult.ProtoReflect.Descriptor instead.
+func (*FrameResult) Descriptor() ([]byte, []int) {
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *FrameResult) GetOutcome() Outcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return Outcome_OUTCOME_UNSPECIFIED
+}
+
+func (x *FrameResult) GetWidth() int32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *FrameResult) GetHeight() int32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
 // What one output is, before its chunks.
 type Part struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
@@ -1575,7 +1900,7 @@ type Part struct {
 
 func (x *Part) Reset() {
 	*x = Part{}
-	mi := &file_my_plugin_media_v1_media_proto_msgTypes[15]
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1587,7 +1912,7 @@ func (x *Part) String() string {
 func (*Part) ProtoMessage() {}
 
 func (x *Part) ProtoReflect() protoreflect.Message {
-	mi := &file_my_plugin_media_v1_media_proto_msgTypes[15]
+	mi := &file_my_plugin_media_v1_media_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1600,7 +1925,7 @@ func (x *Part) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Part.ProtoReflect.Descriptor instead.
 func (*Part) Descriptor() ([]byte, []int) {
-	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{15}
+	return file_my_plugin_media_v1_media_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Part) GetOutput() Output {
@@ -1643,10 +1968,11 @@ var File_my_plugin_media_v1_media_proto protoreflect.FileDescriptor
 const file_my_plugin_media_v1_media_proto_rawDesc = "" +
 	"\n" +
 	"\x1emy/plugin/media/v1/media.proto\x12\x12my.plugin.media.v1\"\x11\n" +
-	"\x0fDescribeRequest\"\xa1\x01\n" +
+	"\x0fDescribeRequest\"\xb9\x01\n" +
 	"\x10DescribeResponse\x12?\n" +
 	"\rinput_formats\x18\x01 \x03(\x0e2\x1a.my.plugin.media.v1.FormatR\finputFormats\x12L\n" +
-	"\x12input_video_codecs\x18\x02 \x03(\x0e2\x1e.my.plugin.media.v1.VideoCodecR\x10inputVideoCodecs\"j\n" +
+	"\x12input_video_codecs\x18\x02 \x03(\x0e2\x1e.my.plugin.media.v1.VideoCodecR\x10inputVideoCodecs\x12\x16\n" +
+	"\x06frames\x18\x03 \x01(\bR\x06frames\"j\n" +
 	"\x0eProcessRequest\x125\n" +
 	"\x04head\x18\x01 \x01(\v2\x1f.my.plugin.media.v1.ProcessHeadH\x00R\x04head\x12\x16\n" +
 	"\x05chunk\x18\x02 \x01(\fH\x00R\x05chunkB\t\n" +
@@ -1713,7 +2039,24 @@ const file_my_plugin_media_v1_media_proto_rawDesc = "" +
 	"\x05chunk\x18\x03 \x01(\fH\x00R\x05chunkB\t\n" +
 	"\amessage\"D\n" +
 	"\vRemuxResult\x125\n" +
-	"\aoutcome\x18\x01 \x01(\x0e2\x1b.my.plugin.media.v1.OutcomeR\aoutcome\"\xb0\x01\n" +
+	"\aoutcome\x18\x01 \x01(\x0e2\x1b.my.plugin.media.v1.OutcomeR\aoutcome\"f\n" +
+	"\fFrameRequest\x123\n" +
+	"\x04head\x18\x01 \x01(\v2\x1d.my.plugin.media.v1.FrameHeadH\x00R\x04head\x12\x16\n" +
+	"\x05chunk\x18\x02 \x01(\fH\x00R\x05chunkB\t\n" +
+	"\amessage\"~\n" +
+	"\tFrameHead\x122\n" +
+	"\x06limits\x18\x01 \x01(\v2\x1a.my.plugin.media.v1.LimitsR\x06limits\x12)\n" +
+	"\x03box\x18\x02 \x01(\v2\x17.my.plugin.media.v1.BoxR\x03box\x12\x12\n" +
+	"\x04size\x18\x03 \x01(\x03R\x04size\"\x99\x01\n" +
+	"\rFrameResponse\x125\n" +
+	"\x04head\x18\x01 \x01(\v2\x1f.my.plugin.media.v1.FrameResultH\x00R\x04head\x12.\n" +
+	"\x04part\x18\x02 \x01(\v2\x18.my.plugin.media.v1.PartH\x00R\x04part\x12\x16\n" +
+	"\x05chunk\x18\x03 \x01(\fH\x00R\x05chunkB\t\n" +
+	"\amessage\"r\n" +
+	"\vFrameResult\x125\n" +
+	"\aoutcome\x18\x01 \x01(\x0e2\x1b.my.plugin.media.v1.OutcomeR\aoutcome\x12\x14\n" +
+	"\x05width\x18\x02 \x01(\x05R\x05width\x12\x16\n" +
+	"\x06height\x18\x03 \x01(\x05R\x06height\"\xb0\x01\n" +
 	"\x04Part\x122\n" +
 	"\x06output\x18\x01 \x01(\x0e2\x1a.my.plugin.media.v1.OutputR\x06output\x122\n" +
 	"\x06format\x18\x02 \x01(\x0e2\x1a.my.plugin.media.v1.FormatR\x06format\x12\x14\n" +
@@ -1733,7 +2076,7 @@ const file_my_plugin_media_v1_media_proto_rawDesc = "" +
 	"\x06AVKind\x12\x17\n" +
 	"\x13AV_KIND_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rAV_KIND_VIDEO\x10\x01\x12\x11\n" +
-	"\rAV_KIND_AUDIO\x10\x02*\xe4\x01\n" +
+	"\rAV_KIND_AUDIO\x10\x02*\xf6\x01\n" +
 	"\x06Output\x12\x16\n" +
 	"\x12OUTPUT_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12OUTPUT_STILL_SMALL\x10\x01\x12\x17\n" +
@@ -1743,7 +2086,8 @@ const file_my_plugin_media_v1_media_proto_rawDesc = "" +
 	"\x16OUTPUT_ANIMATED_MEDIUM\x10\x05\x12\x19\n" +
 	"\x15OUTPUT_ANIMATED_LARGE\x10\x06\x12\x12\n" +
 	"\x0eOUTPUT_AV_BODY\x10\a\x12\x13\n" +
-	"\x0fOUTPUT_AV_COVER\x10\b*\xd6\x01\n" +
+	"\x0fOUTPUT_AV_COVER\x10\b\x12\x10\n" +
+	"\fOUTPUT_FRAME\x10\t*\xd6\x01\n" +
 	"\x06Format\x12\x16\n" +
 	"\x12FORMAT_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vFORMAT_JPEG\x10\x01\x12\x0e\n" +
@@ -1773,11 +2117,12 @@ const file_my_plugin_media_v1_media_proto_rawDesc = "" +
 	"\x11OUTCOME_TOO_LARGE\x10\x05\x12\x16\n" +
 	"\x12OUTCOME_DIMENSIONS\x10\x06\x12\x13\n" +
 	"\x0fOUTCOME_CORRUPT\x10\a\x12\x14\n" +
-	"\x10OUTCOME_TOO_LONG\x10\b2\xf1\x02\n" +
+	"\x10OUTCOME_TOO_LONG\x10\b2\xc3\x03\n" +
 	"\fMediaService\x12V\n" +
 	"\aProcess\x12\".my.plugin.media.v1.ProcessRequest\x1a#.my.plugin.media.v1.ProcessResponse(\x010\x01\x12`\n" +
 	"\vPlaceholder\x12&.my.plugin.media.v1.PlaceholderRequest\x1a'.my.plugin.media.v1.PlaceholderResponse(\x01\x12P\n" +
-	"\x05Remux\x12 .my.plugin.media.v1.RemuxRequest\x1a!.my.plugin.media.v1.RemuxResponse(\x010\x01\x12U\n" +
+	"\x05Remux\x12 .my.plugin.media.v1.RemuxRequest\x1a!.my.plugin.media.v1.RemuxResponse(\x010\x01\x12P\n" +
+	"\x05Frame\x12 .my.plugin.media.v1.FrameRequest\x1a!.my.plugin.media.v1.FrameResponse(\x010\x01\x12U\n" +
 	"\bDescribe\x12#.my.plugin.media.v1.DescribeRequest\x1a$.my.plugin.media.v1.DescribeResponseB\xcb\x01\n" +
 	"\x16com.my.plugin.media.v1B\n" +
 	"MediaProtoP\x01Z:github.com/mycroblog/plugin/gen/my/plugin/media/v1;mediav1\xa2\x02\x03MPM\xaa\x02\x12My.Plugin.Media.V1\xca\x02\x12My\\Plugin\\Media\\V1\xe2\x02\x1eMy\\Plugin\\Media\\V1\\GPBMetadata\xea\x02\x15My::Plugin::Media::V1b\x06proto3"
@@ -1795,7 +2140,7 @@ func file_my_plugin_media_v1_media_proto_rawDescGZIP() []byte {
 }
 
 var file_my_plugin_media_v1_media_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_my_plugin_media_v1_media_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_my_plugin_media_v1_media_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_my_plugin_media_v1_media_proto_goTypes = []any{
 	(VideoCodec)(0),             // 0: my.plugin.media.v1.VideoCodec
 	(Purpose)(0),                // 1: my.plugin.media.v1.Purpose
@@ -1818,7 +2163,11 @@ var file_my_plugin_media_v1_media_proto_goTypes = []any{
 	(*AVLimits)(nil),            // 18: my.plugin.media.v1.AVLimits
 	(*RemuxResponse)(nil),       // 19: my.plugin.media.v1.RemuxResponse
 	(*RemuxResult)(nil),         // 20: my.plugin.media.v1.RemuxResult
-	(*Part)(nil),                // 21: my.plugin.media.v1.Part
+	(*FrameRequest)(nil),        // 21: my.plugin.media.v1.FrameRequest
+	(*FrameHead)(nil),           // 22: my.plugin.media.v1.FrameHead
+	(*FrameResponse)(nil),       // 23: my.plugin.media.v1.FrameResponse
+	(*FrameResult)(nil),         // 24: my.plugin.media.v1.FrameResult
+	(*Part)(nil),                // 25: my.plugin.media.v1.Part
 }
 var file_my_plugin_media_v1_media_proto_depIdxs = []int32{
 	4,  // 0: my.plugin.media.v1.DescribeResponse.input_formats:type_name -> my.plugin.media.v1.Format
@@ -1830,7 +2179,7 @@ var file_my_plugin_media_v1_media_proto_depIdxs = []int32{
 	11, // 6: my.plugin.media.v1.ProcessHead.medium:type_name -> my.plugin.media.v1.Box
 	11, // 7: my.plugin.media.v1.ProcessHead.large:type_name -> my.plugin.media.v1.Box
 	13, // 8: my.plugin.media.v1.ProcessResponse.head:type_name -> my.plugin.media.v1.ProcessResult
-	21, // 9: my.plugin.media.v1.ProcessResponse.part:type_name -> my.plugin.media.v1.Part
+	25, // 9: my.plugin.media.v1.ProcessResponse.part:type_name -> my.plugin.media.v1.Part
 	5,  // 10: my.plugin.media.v1.ProcessResult.outcome:type_name -> my.plugin.media.v1.Outcome
 	9,  // 11: my.plugin.media.v1.PlaceholderRequest.head:type_name -> my.plugin.media.v1.ProcessHead
 	5,  // 12: my.plugin.media.v1.PlaceholderResponse.outcome:type_name -> my.plugin.media.v1.Outcome
@@ -1838,23 +2187,31 @@ var file_my_plugin_media_v1_media_proto_depIdxs = []int32{
 	18, // 14: my.plugin.media.v1.RemuxHead.limits:type_name -> my.plugin.media.v1.AVLimits
 	2,  // 15: my.plugin.media.v1.RemuxHead.kind:type_name -> my.plugin.media.v1.AVKind
 	20, // 16: my.plugin.media.v1.RemuxResponse.head:type_name -> my.plugin.media.v1.RemuxResult
-	21, // 17: my.plugin.media.v1.RemuxResponse.part:type_name -> my.plugin.media.v1.Part
+	25, // 17: my.plugin.media.v1.RemuxResponse.part:type_name -> my.plugin.media.v1.Part
 	5,  // 18: my.plugin.media.v1.RemuxResult.outcome:type_name -> my.plugin.media.v1.Outcome
-	3,  // 19: my.plugin.media.v1.Part.output:type_name -> my.plugin.media.v1.Output
-	4,  // 20: my.plugin.media.v1.Part.format:type_name -> my.plugin.media.v1.Format
-	8,  // 21: my.plugin.media.v1.MediaService.Process:input_type -> my.plugin.media.v1.ProcessRequest
-	14, // 22: my.plugin.media.v1.MediaService.Placeholder:input_type -> my.plugin.media.v1.PlaceholderRequest
-	16, // 23: my.plugin.media.v1.MediaService.Remux:input_type -> my.plugin.media.v1.RemuxRequest
-	6,  // 24: my.plugin.media.v1.MediaService.Describe:input_type -> my.plugin.media.v1.DescribeRequest
-	12, // 25: my.plugin.media.v1.MediaService.Process:output_type -> my.plugin.media.v1.ProcessResponse
-	15, // 26: my.plugin.media.v1.MediaService.Placeholder:output_type -> my.plugin.media.v1.PlaceholderResponse
-	19, // 27: my.plugin.media.v1.MediaService.Remux:output_type -> my.plugin.media.v1.RemuxResponse
-	7,  // 28: my.plugin.media.v1.MediaService.Describe:output_type -> my.plugin.media.v1.DescribeResponse
-	25, // [25:29] is the sub-list for method output_type
-	21, // [21:25] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	22, // 19: my.plugin.media.v1.FrameRequest.head:type_name -> my.plugin.media.v1.FrameHead
+	10, // 20: my.plugin.media.v1.FrameHead.limits:type_name -> my.plugin.media.v1.Limits
+	11, // 21: my.plugin.media.v1.FrameHead.box:type_name -> my.plugin.media.v1.Box
+	24, // 22: my.plugin.media.v1.FrameResponse.head:type_name -> my.plugin.media.v1.FrameResult
+	25, // 23: my.plugin.media.v1.FrameResponse.part:type_name -> my.plugin.media.v1.Part
+	5,  // 24: my.plugin.media.v1.FrameResult.outcome:type_name -> my.plugin.media.v1.Outcome
+	3,  // 25: my.plugin.media.v1.Part.output:type_name -> my.plugin.media.v1.Output
+	4,  // 26: my.plugin.media.v1.Part.format:type_name -> my.plugin.media.v1.Format
+	8,  // 27: my.plugin.media.v1.MediaService.Process:input_type -> my.plugin.media.v1.ProcessRequest
+	14, // 28: my.plugin.media.v1.MediaService.Placeholder:input_type -> my.plugin.media.v1.PlaceholderRequest
+	16, // 29: my.plugin.media.v1.MediaService.Remux:input_type -> my.plugin.media.v1.RemuxRequest
+	21, // 30: my.plugin.media.v1.MediaService.Frame:input_type -> my.plugin.media.v1.FrameRequest
+	6,  // 31: my.plugin.media.v1.MediaService.Describe:input_type -> my.plugin.media.v1.DescribeRequest
+	12, // 32: my.plugin.media.v1.MediaService.Process:output_type -> my.plugin.media.v1.ProcessResponse
+	15, // 33: my.plugin.media.v1.MediaService.Placeholder:output_type -> my.plugin.media.v1.PlaceholderResponse
+	19, // 34: my.plugin.media.v1.MediaService.Remux:output_type -> my.plugin.media.v1.RemuxResponse
+	23, // 35: my.plugin.media.v1.MediaService.Frame:output_type -> my.plugin.media.v1.FrameResponse
+	7,  // 36: my.plugin.media.v1.MediaService.Describe:output_type -> my.plugin.media.v1.DescribeResponse
+	32, // [32:37] is the sub-list for method output_type
+	27, // [27:32] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_my_plugin_media_v1_media_proto_init() }
@@ -1884,13 +2241,22 @@ func file_my_plugin_media_v1_media_proto_init() {
 		(*RemuxResponse_Part)(nil),
 		(*RemuxResponse_Chunk)(nil),
 	}
+	file_my_plugin_media_v1_media_proto_msgTypes[15].OneofWrappers = []any{
+		(*FrameRequest_Head)(nil),
+		(*FrameRequest_Chunk)(nil),
+	}
+	file_my_plugin_media_v1_media_proto_msgTypes[17].OneofWrappers = []any{
+		(*FrameResponse_Head)(nil),
+		(*FrameResponse_Part)(nil),
+		(*FrameResponse_Chunk)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_my_plugin_media_v1_media_proto_rawDesc), len(file_my_plugin_media_v1_media_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   16,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
