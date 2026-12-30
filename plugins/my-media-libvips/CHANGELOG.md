@@ -1,5 +1,15 @@
 # Changelog of my-media-libvips
 
+## 0.6.0 (2026-12-30)
+
+### Features
+
+- follow the plugin protocol of mycroblog/my v0.5.3, with Frame ([3428240](https://github.com/mycroblog/plugin/commit/342824071c4fda493479857e727338292a9d6a98))
+
+### Other changes
+
+- **deps:** bump the docker group across 10 directories with 1 update ([a61daec](https://github.com/mycroblog/plugin/commit/a61daec79c33915a6b1020096d20d6df29d7ce41))
+
 ## 0.5.1 (2026-12-17)
 
 ### Other changes

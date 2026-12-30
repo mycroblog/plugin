@@ -1,5 +1,11 @@
 # Changelog of my-billing-neon
 
+## 0.4.3 (2026-12-30)
+
+### Other changes
+
+- **deps:** bump the docker group across 10 directories with 1 update ([a61daec](https://github.com/mycroblog/plugin/commit/a61daec79c33915a6b1020096d20d6df29d7ce41))
+
 ## 0.4.2 (2026-12-17)
 
 ### Other changes
