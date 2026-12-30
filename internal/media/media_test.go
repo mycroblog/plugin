@@ -70,6 +70,23 @@ func TestDescribe(t *testing.T) {
 	if got := res.Msg.GetInputFormats(); len(got) != 0 {
 		t.Errorf("input formats of a plugin of video = %v", got)
 	}
+	if res.Msg.GetFrames() {
+		t.Error("a plugin without Frame declares frames")
+	}
+	res, err = newClient(t, Options{AV: framer{off: true}}).Describe(context.Background(), connect.NewRequest(&mediav1.DescribeRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Msg.GetFrames() {
+		t.Error("a plugin whose frames are off declares them")
+	}
+	res, err = newClient(t, Options{AV: framer{}}).Describe(context.Background(), connect.NewRequest(&mediav1.DescribeRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Msg.GetFrames() {
+		t.Error("a plugin with Frame does not declare frames")
+	}
 
 	// A plugin of neither declares none: the server keeps the built-in formats and codecs.
 	_, err = newClient(t, Options{}).Describe(context.Background(), connect.NewRequest(&mediav1.DescribeRequest{}))
@@ -425,6 +442,101 @@ func TestPlaceholderUnimplemented(t *testing.T) {
 	for _, o := range []Options{{Images: &images{}}, {AV: av{}}, {}} {
 		_, err := placeholder(newClient(t, o), head(4), []byte("data"), ChunkSize)
 		if connect.CodeOf(err) != connect.CodeUnimplemented {
+			t.Errorf("%+v: err = %v, want Unimplemented", o, err)
+		}
+	}
+}
+
+// framer is av that also makes frames: its input as the frame, or outcome or err when set.
+type framer struct {
+	av
+	outcome mediav1.Outcome
+	err     error
+	off     bool
+}
+
+func (f framer) MakesFrames() bool { return !f.off }
+
+func (f framer) Frame(_ context.Context, in Video) (FrameResult, error) {
+	if f.err != nil {
+		return FrameResult{}, f.err
+	}
+	if f.outcome != mediav1.Outcome_OUTCOME_UNSPECIFIED {
+		return FrameResult{Outcome: f.outcome}, nil
+	}
+	return FrameResult{Outcome: mediav1.Outcome_OUTCOME_OK, Width: 30, Height: 20,
+		Frame: Output{Output: mediav1.Output_OUTPUT_FRAME, Format: mediav1.Format_FORMAT_JPEG, Width: 3, Height: 2, Path: in.Path}}, nil
+}
+
+// frame sends data as a video, and returns the head, the part, and the bytes of the answer.
+func frame(t *testing.T, c mediav1connect.MediaServiceClient, head *mediav1.FrameHead, data []byte) (*mediav1.FrameResult, *mediav1.Part, []byte, error) {
+	t.Helper()
+	stream := c.Frame(context.Background())
+	_ = stream.Send(&mediav1.FrameRequest{Message: &mediav1.FrameRequest_Head{Head: head}})
+	_ = stream.Send(&mediav1.FrameRequest{Message: &mediav1.FrameRequest_Chunk{Chunk: data}})
+	_ = stream.CloseRequest() // Receive reports what went wrong
+	var result *mediav1.FrameResult
+	var part *mediav1.Part
+	var body []byte
+	for {
+		res, err := stream.Receive()
+		if errors.Is(err, io.EOF) {
+			return result, part, body, nil
+		}
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		switch m := res.GetMessage().(type) {
+		case *mediav1.FrameResponse_Head:
+			result = m.Head
+		case *mediav1.FrameResponse_Part:
+			if part != nil {
+				t.Error("a second part")
+			}
+			part = m.Part
+		case *mediav1.FrameResponse_Chunk:
+			body = append(body, m.Chunk...)
+		}
+	}
+}
+
+func TestFrame(t *testing.T) {
+	data := []byte("a video")
+	// The limits are those of the frame: a video longer than max_bytes is not refused.
+	head := &mediav1.FrameHead{Size: int64(len(data)), Limits: &mediav1.Limits{MaxBytes: 3}}
+	result, part, body, err := frame(t, newClient(t, Options{AV: framer{}}), head, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.GetOutcome() != mediav1.Outcome_OUTCOME_OK || result.GetWidth() != 30 || result.GetHeight() != 20 {
+		t.Errorf("head = %v", result)
+	}
+	if part.GetOutput() != mediav1.Output_OUTPUT_FRAME || part.GetFormat() != mediav1.Format_FORMAT_JPEG || part.GetWidth() != 3 || part.GetHeight() != 2 || !bytes.Equal(body, data) {
+		t.Errorf("part = %v with %q", part, body)
+	}
+
+	for _, tt := range []struct {
+		f    framer
+		want mediav1.Outcome
+	}{
+		{framer{outcome: mediav1.Outcome_OUTCOME_UNSUPPORTED_CODEC}, mediav1.Outcome_OUTCOME_UNSUPPORTED_CODEC},
+		{framer{err: errors.New("ffmpeg crashed")}, mediav1.Outcome_OUTCOME_TEMPORARY},
+	} {
+		result, part, _, err := frame(t, newClient(t, Options{AV: tt.f}), head, data)
+		if err != nil || result.GetOutcome() != tt.want || part != nil {
+			t.Errorf("answer = %v, %v, %v, want %v alone", result, part, err, tt.want)
+		}
+	}
+}
+
+func TestFrameInvalid(t *testing.T) {
+	head := &mediav1.FrameHead{Size: 5}
+	if _, _, _, err := frame(t, newClient(t, Options{AV: framer{}}), head, []byte("data")); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a short video: %v, want InvalidArgument", err)
+	}
+	// Without an AVFramer that makes frames, or without AV, Frame answers Unimplemented.
+	for _, o := range []Options{{AV: av{}}, {AV: framer{off: true}}, {Images: &images{}}} {
+		if _, _, _, err := frame(t, newClient(t, o), head, []byte("video")); connect.CodeOf(err) != connect.CodeUnimplemented {
 			t.Errorf("%+v: err = %v, want Unimplemented", o, err)
 		}
 	}

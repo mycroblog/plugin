@@ -95,6 +95,39 @@ type AVRemuxer interface {
 	InputVideoCodecs() []mediav1.VideoCodec
 }
 
+// Video is the input of AVFramer.Frame.
+type Video struct {
+	Head *mediav1.FrameHead
+	// Path is the file holding the video, Head.Size bytes long. It comes from another server, and nothing but its size
+	// and its container was checked.
+	Path string
+	// Dir is a directory of the call, empty, for the output and any other file. It is removed when the call ends.
+	Dir string
+}
+
+// FrameResult is what AVFramer.Frame makes.
+type FrameResult struct {
+	// Outcome is OUTCOME_OK with the frame, or why the video is refused.
+	Outcome mediav1.Outcome
+	// Width and Height are those of the video as it plays: after its rotation, and before the frame is scaled.
+	Width  int32
+	Height int32
+	// Frame is the OUTPUT_FRAME, a JPEG or a PNG.
+	Frame Output
+}
+
+// AVFramer is an AVRemuxer that also makes a still of a video: Frame is served, and Describe declares it, when AV is
+// one whose MakesFrames is true. Otherwise Frame answers Unimplemented, and the server makes no posters of remote videos.
+type AVFramer interface {
+	AVRemuxer
+	// MakesFrames reports whether Frame may be called, which an operator may turn off.
+	MakesFrames() bool
+	// Frame returns one frame that stands for the video, within the box and the limits of the head, which are those of
+	// the frame and not of the video. It answers an outcome for a video it refuses, and an error for a failure of its
+	// own, which the service answers as OUTCOME_TEMPORARY.
+	Frame(ctx context.Context, in Video) (FrameResult, error)
+}
+
 // Output is one output, held in a file.
 type Output struct {
 	Output mediav1.Output
@@ -108,9 +141,9 @@ type Output struct {
 
 // Options configure the service.
 type Options struct {
-	// Images serves Process, and Placeholder if it is an ImagePlaceholder, and AV serves Remux; a nil one answers
-	// Unimplemented. Describe answers what each that is set
-	// declares, and Unimplemented when neither is.
+	// Images serves Process, and Placeholder if it is an ImagePlaceholder; AV serves Remux, and Frame if it is an
+	// AVFramer that makes frames. A nil one answers Unimplemented. Describe answers what each that is set declares, and Unimplemented when
+	// neither is.
 	Images ImageProcessor
 	AV     AVRemuxer
 	// Concurrency bounds the calls processed at once; further calls wait. Zero or less is 1.
@@ -139,8 +172,8 @@ type service struct {
 	slots chan struct{}
 }
 
-// Describe answers the input formats of Images and the input video codecs of AV; the server reads the one of the kind it
-// asks for. It takes no slot: the server calls it at start and every 5 minutes, and a busy plugin must still answer it.
+// Describe answers the input formats of Images, and the input video codecs of AV and whether it makes frames; the server
+// reads those of the kind it asks for. It takes no slot: the server calls it at start and every 5 minutes, and a busy plugin must still answer it.
 func (s *service) Describe(context.Context, *connect.Request[mediav1.DescribeRequest]) (*connect.Response[mediav1.DescribeResponse], error) {
 	if s.o.Images == nil && s.o.AV == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this plugin processes no media"))
@@ -151,6 +184,7 @@ func (s *service) Describe(context.Context, *connect.Request[mediav1.DescribeReq
 	}
 	if s.o.AV != nil {
 		res.InputVideoCodecs = s.o.AV.InputVideoCodecs()
+		res.Frames = s.framer() != nil
 	}
 	return connect.NewResponse(res), nil
 }
@@ -299,9 +333,64 @@ func (s *service) Remux(ctx context.Context, stream *connect.BidiStream[mediav1.
 	)
 }
 
+// framer returns AV if it is an AVFramer that makes frames, or nil.
+func (s *service) framer() AVFramer {
+	if f, ok := s.o.AV.(AVFramer); ok && f.MakesFrames() {
+		return f
+	}
+	return nil
+}
+
+// Frame makes a still of a video through the framer. The limits of its head are those of the frame, so they
+// do not bound the video, whose size the server checked.
+func (s *service) Frame(ctx context.Context, stream *connect.BidiStream[mediav1.FrameRequest, mediav1.FrameResponse]) error {
+	av := s.framer()
+	if av == nil {
+		return connect.NewError(connect.CodeUnimplemented, errors.New("this plugin does not make frames of videos"))
+	}
+	first, err := stream.Receive()
+	if err != nil {
+		return protocolError(err)
+	}
+	head := first.GetHead()
+	if head == nil {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("the first message is not a head"))
+	}
+	return s.call(ctx, "frame", head.GetSize(), 0,
+		func() ([]byte, error) {
+			req, err := stream.Receive()
+			if err != nil {
+				return nil, err
+			}
+			if req.GetHead() != nil {
+				return nil, errors.New("a second head")
+			}
+			return req.GetChunk(), nil
+		},
+		func(ctx context.Context, path, dir string) (mediav1.Outcome, []Output, func() error, error) {
+			res, err := av.Frame(ctx, Video{Head: head, Path: path, Dir: dir})
+			sendHead := func() error {
+				return stream.Send(&mediav1.FrameResponse{Message: &mediav1.FrameResponse_Head{Head: &mediav1.FrameResult{
+					Outcome: res.Outcome, Width: res.Width, Height: res.Height,
+				}}})
+			}
+			return res.Outcome, []Output{res.Frame}, sendHead, err
+		},
+		func(outcome mediav1.Outcome) error {
+			return stream.Send(&mediav1.FrameResponse{Message: &mediav1.FrameResponse_Head{Head: &mediav1.FrameResult{Outcome: outcome}}})
+		},
+		func(p *mediav1.Part) error {
+			return stream.Send(&mediav1.FrameResponse{Message: &mediav1.FrameResponse_Part{Part: p}})
+		},
+		func(b []byte) error {
+			return stream.Send(&mediav1.FrameResponse{Message: &mediav1.FrameResponse_Chunk{Chunk: b}})
+		},
+	)
+}
+
 // call runs one call after its head: it waits for a slot, writes the input to a file, runs the implementation, and
-// streams the outputs. The functions are the halves of the call that differ between Process, Remux, and Placeholder,
-// which makes no outputs and so sends no part or chunk.
+// streams the outputs. The functions are the halves of the call that differ between Process, Remux, Frame, and
+// Placeholder, which makes no outputs and so sends no part or chunk.
 func (s *service) call(
 	ctx context.Context,
 	rpc string,

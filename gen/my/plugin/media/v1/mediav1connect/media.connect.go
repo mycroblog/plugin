@@ -12,6 +12,7 @@
 // gRPC, never JSON, over TLS with ALPN h2, or h2c on a Unix socket or plain TCP. The calls are half-duplex: the server
 // sends a head and the body in chunks, then closes its side; the plugin then answers with its head, and with a part and
 // its chunks for each output. Placeholder streams the same head and chunks, and the plugin answers with one message.
+// Frame streams as Remux does, with one output.
 //
 // A chunk holds 1 MiB at most, and a message 2 MiB. The server does not trust the output: it detects the format of each
 // one from its content, checks it with its own decoders and the same limits as an upload, and checks that it fits its
@@ -56,6 +57,8 @@ const (
 	MediaServicePlaceholderProcedure = "/my.plugin.media.v1.MediaService/Placeholder"
 	// MediaServiceRemuxProcedure is the fully-qualified name of the MediaService's Remux RPC.
 	MediaServiceRemuxProcedure = "/my.plugin.media.v1.MediaService/Remux"
+	// MediaServiceFrameProcedure is the fully-qualified name of the MediaService's Frame RPC.
+	MediaServiceFrameProcedure = "/my.plugin.media.v1.MediaService/Frame"
 	// MediaServiceDescribeProcedure is the fully-qualified name of the MediaService's Describe RPC.
 	MediaServiceDescribeProcedure = "/my.plugin.media.v1.MediaService/Describe"
 )
@@ -93,6 +96,17 @@ type MediaServiceClient interface {
 	// OUTPUT_AV_COVER and its chunks when the file embeds a cover picture (ID3 APIC, MP4 covr). The server reads the body
 	// up to limits.max_bytes, and the cover up to its own limit of an image.
 	Remux(context.Context) *connect.BidiStreamForClient[v1.RemuxRequest, v1.RemuxResponse]
+	// Frame makes a still image of a video: one frame that stands for it, the first or a better one near the start, turned
+	// as the video plays. The server makes the poster of a remote video that declares none from it, and its blurhash. It
+	// calls Frame in a job, never in a request, and only on a plugin of videos that declared DescribeResponse.frames, so
+	// implementing it is optional. The video comes from another server and passed no check but that of its size and its
+	// container (MP4 or WebM): its codec may be any, and OUTCOME_UNSUPPORTED_CODEC refuses it. It lasts
+	// plugin_media_video_timeout at most.
+	//
+	// The server sends FrameRequest.head first, then the file in chunks, then closes its side. The plugin answers
+	// FrameResponse.head; with OUTCOME_OK, it then sends the part OUTPUT_FRAME, a JPEG or a PNG, and its chunks. The frame
+	// is within head.box, and keeps the aspect ratio of the video. The server reads limits.max_bytes at most.
+	Frame(context.Context) *connect.BidiStreamForClient[v1.FrameRequest, v1.FrameResponse]
 	// Describe says which formats of images Process accepts beyond JPEG, PNG, GIF, and WebP, which it always accepts, and
 	// which video codecs Remux converts to H.264. The server asks the plugin of images for input_formats and the plugin of
 	// videos for input_video_codecs, and ignores the other field of each answer. It reads FORMAT_AVIF, FORMAT_HEIC, and
@@ -135,6 +149,12 @@ func NewMediaServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(mediaServiceMethods.ByName("Remux")),
 			connect.WithClientOptions(opts...),
 		),
+		frame: connect.NewClient[v1.FrameRequest, v1.FrameResponse](
+			httpClient,
+			baseURL+MediaServiceFrameProcedure,
+			connect.WithSchema(mediaServiceMethods.ByName("Frame")),
+			connect.WithClientOptions(opts...),
+		),
 		describe: connect.NewClient[v1.DescribeRequest, v1.DescribeResponse](
 			httpClient,
 			baseURL+MediaServiceDescribeProcedure,
@@ -149,6 +169,7 @@ type mediaServiceClient struct {
 	process     *connect.Client[v1.ProcessRequest, v1.ProcessResponse]
 	placeholder *connect.Client[v1.PlaceholderRequest, v1.PlaceholderResponse]
 	remux       *connect.Client[v1.RemuxRequest, v1.RemuxResponse]
+	frame       *connect.Client[v1.FrameRequest, v1.FrameResponse]
 	describe    *connect.Client[v1.DescribeRequest, v1.DescribeResponse]
 }
 
@@ -165,6 +186,11 @@ func (c *mediaServiceClient) Placeholder(ctx context.Context) *connect.ClientStr
 // Remux calls my.plugin.media.v1.MediaService.Remux.
 func (c *mediaServiceClient) Remux(ctx context.Context) *connect.BidiStreamForClient[v1.RemuxRequest, v1.RemuxResponse] {
 	return c.remux.CallBidiStream(ctx)
+}
+
+// Frame calls my.plugin.media.v1.MediaService.Frame.
+func (c *mediaServiceClient) Frame(ctx context.Context) *connect.BidiStreamForClient[v1.FrameRequest, v1.FrameResponse] {
+	return c.frame.CallBidiStream(ctx)
 }
 
 // Describe calls my.plugin.media.v1.MediaService.Describe.
@@ -205,6 +231,17 @@ type MediaServiceHandler interface {
 	// OUTPUT_AV_COVER and its chunks when the file embeds a cover picture (ID3 APIC, MP4 covr). The server reads the body
 	// up to limits.max_bytes, and the cover up to its own limit of an image.
 	Remux(context.Context, *connect.BidiStream[v1.RemuxRequest, v1.RemuxResponse]) error
+	// Frame makes a still image of a video: one frame that stands for it, the first or a better one near the start, turned
+	// as the video plays. The server makes the poster of a remote video that declares none from it, and its blurhash. It
+	// calls Frame in a job, never in a request, and only on a plugin of videos that declared DescribeResponse.frames, so
+	// implementing it is optional. The video comes from another server and passed no check but that of its size and its
+	// container (MP4 or WebM): its codec may be any, and OUTCOME_UNSUPPORTED_CODEC refuses it. It lasts
+	// plugin_media_video_timeout at most.
+	//
+	// The server sends FrameRequest.head first, then the file in chunks, then closes its side. The plugin answers
+	// FrameResponse.head; with OUTCOME_OK, it then sends the part OUTPUT_FRAME, a JPEG or a PNG, and its chunks. The frame
+	// is within head.box, and keeps the aspect ratio of the video. The server reads limits.max_bytes at most.
+	Frame(context.Context, *connect.BidiStream[v1.FrameRequest, v1.FrameResponse]) error
 	// Describe says which formats of images Process accepts beyond JPEG, PNG, GIF, and WebP, which it always accepts, and
 	// which video codecs Remux converts to H.264. The server asks the plugin of images for input_formats and the plugin of
 	// videos for input_video_codecs, and ignores the other field of each answer. It reads FORMAT_AVIF, FORMAT_HEIC, and
@@ -243,6 +280,12 @@ func NewMediaServiceHandler(svc MediaServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(mediaServiceMethods.ByName("Remux")),
 		connect.WithHandlerOptions(opts...),
 	)
+	mediaServiceFrameHandler := connect.NewBidiStreamHandler(
+		MediaServiceFrameProcedure,
+		svc.Frame,
+		connect.WithSchema(mediaServiceMethods.ByName("Frame")),
+		connect.WithHandlerOptions(opts...),
+	)
 	mediaServiceDescribeHandler := connect.NewUnaryHandler(
 		MediaServiceDescribeProcedure,
 		svc.Describe,
@@ -257,6 +300,8 @@ func NewMediaServiceHandler(svc MediaServiceHandler, opts ...connect.HandlerOpti
 			mediaServicePlaceholderHandler.ServeHTTP(w, r)
 		case MediaServiceRemuxProcedure:
 			mediaServiceRemuxHandler.ServeHTTP(w, r)
+		case MediaServiceFrameProcedure:
+			mediaServiceFrameHandler.ServeHTTP(w, r)
 		case MediaServiceDescribeProcedure:
 			mediaServiceDescribeHandler.ServeHTTP(w, r)
 		default:
@@ -278,6 +323,10 @@ func (UnimplementedMediaServiceHandler) Placeholder(context.Context, *connect.Cl
 
 func (UnimplementedMediaServiceHandler) Remux(context.Context, *connect.BidiStream[v1.RemuxRequest, v1.RemuxResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("my.plugin.media.v1.MediaService.Remux is not implemented"))
+}
+
+func (UnimplementedMediaServiceHandler) Frame(context.Context, *connect.BidiStream[v1.FrameRequest, v1.FrameResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("my.plugin.media.v1.MediaService.Frame is not implemented"))
 }
 
 func (UnimplementedMediaServiceHandler) Describe(context.Context, *connect.Request[v1.DescribeRequest]) (*connect.Response[v1.DescribeResponse], error) {
