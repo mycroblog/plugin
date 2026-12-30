@@ -17,18 +17,22 @@ import (
 	"github.com/mycroblog/plugin/internal/media"
 )
 
-// Remuxer implements media.AVRemuxer with the FFmpeg commands.
+// Remuxer implements media.AVRemuxer and media.AVFramer with the FFmpeg commands.
 type Remuxer struct {
 	FFmpeg  string
 	FFprobe string
 	// HEVC asks to convert HEVC videos to H.264, which check grants when FFmpeg has what it takes (checkHEVC).
 	HEVC bool
+	// Frames asks to make frames of videos (Frame).
+	Frames bool
 	// Preset is the libx264 preset of a conversion; empty is defaultPreset.
 	Preset string
 
 	// convertsHEVC is HEVC as check granted it, and hevcErr why it did not.
 	convertsHEVC bool
 	hevcErr      error
+	// tonemaps is whether FFmpeg has the filters of hdrFilter, as check found.
+	tonemaps bool
 }
 
 // InputVideoCodecs implements media.AVRemuxer: HEVC, when check granted Remuxer.HEVC.
@@ -183,10 +187,19 @@ type stream struct {
 	BitRate      string `json:"bit_rate"`
 	// ColorTransfer is the transfer characteristic of a video, such as bt709, or arib-std-b67 (HLG) and smpte2084 (PQ)
 	// for HDR.
-	ColorTransfer string `json:"color_transfer"`
-	Disposition   struct {
+	ColorTransfer  string `json:"color_transfer"`
+	ColorPrimaries string `json:"color_primaries"`
+	// ColorSpace is the matrix of a video, such as bt709.
+	ColorSpace string `json:"color_space"`
+	// SampleAspectRatio is the shape of a pixel, such as 4:3; 0:1 or empty when the video does not say.
+	SampleAspectRatio string `json:"sample_aspect_ratio"`
+	Disposition       struct {
 		AttachedPic int `json:"attached_pic"`
 	} `json:"disposition"`
+	SideData []struct {
+		// Rotation is the angle of a display matrix, in degrees; zero for other side data.
+		Rotation float64 `json:"rotation"`
+	} `json:"side_data_list"`
 }
 
 func (r *Remuxer) probe(ctx context.Context, demuxer, path string) (probed, error) {
