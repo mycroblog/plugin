@@ -1,5 +1,12 @@
 # Changelog of my-billing-aws
 
+## 0.1.3 (2026-12-30)
+
+### Other changes
+
+- **deps:** bump the docker group across 10 directories with 1 update ([a61daec](https://github.com/mycroblog/plugin/commit/a61daec79c33915a6b1020096d20d6df29d7ce41))
+- **deps:** bump the go group across 1 directory with 6 updates ([955dfcb](https://github.com/mycroblog/plugin/commit/955dfcb13147254e4cfa8707a1e800b183ae1e7c))
+
 ## 0.1.2 (2026-12-25)
 
 ### Other changes
